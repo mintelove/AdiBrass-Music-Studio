@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   CalendarClock,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  CreditCard,
   Disc3,
   FileText,
   History,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DualDatePicker } from './DualDatePicker';
 import { ArtistPaymentFields } from './ArtistPaymentFields';
+import { FinancialSaveResultModal } from './FinancialSaveResultModal';
 import { artistService } from '../services/artistService';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { ApiError } from '../services/api';
@@ -31,6 +32,8 @@ interface ArtistCompleteEditorProps {
   projects: MusicProject[];
   payments: ArtistPaymentRecord[];
   appointments: Appointment[];
+  /** When true, stages Fully Paid as a pending form edit until the Admin clicks Save Changes */
+  initialMarkFullyPaid?: boolean;
   onSaved: (message: string) => void;
   onCancel: () => void;
 }
@@ -76,6 +79,7 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
   projects,
   payments,
   appointments,
+  initialMarkFullyPaid = false,
   onSaved,
   onCancel,
 }) => {
@@ -129,7 +133,14 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
     primaryProject ? String(primaryProject.initialPayment ?? 0) : '0'
   );
   const [remainingBalanceVal, setRemainingBalanceVal] = useState(
-    primaryProject ? String(primaryProject.remainingBalance ?? 0) : '0'
+    initialMarkFullyPaid
+      ? '0'
+      : primaryProject
+      ? String(primaryProject.remainingBalance ?? 0)
+      : '0'
+  );
+  const [markedFullyPaidPending, setMarkedFullyPaidPending] = useState(
+    Boolean(initialMarkFullyPaid)
   );
 
   // 3. Schedule info state
@@ -146,12 +157,6 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
   const [studioRoom, setStudioRoom] = useState(primaryApt?.studioRoom || defaultStudioRoom || 'Main Studio Room');
   const [producerNotes, setProducerNotes] = useState(primaryApt?.producerNotes || '');
   const [rescheduleReason, setRescheduleReason] = useState('');
-
-  // 4. Financial — optional additional payment
-  const [newPayAmount, setNewPayAmount] = useState('');
-  const [newPayDate, setNewPayDate] = useState(new Date().toISOString().slice(0, 10));
-  const [newPayMethod, setNewPayMethod] = useState<(typeof PAYMENT_METHODS)[number]>('Cash');
-  const [newPayNotes, setNewPayNotes] = useState('');
 
   // 5. Payment history inline edits keyed by paymentId
   const [paymentDrafts, setPaymentDrafts] = useState<
@@ -187,6 +192,23 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resultModal, setResultModal] = useState<{
+    open: boolean;
+    variant: 'success' | 'error';
+    title: string;
+    message: string;
+  }>({
+    open: false,
+    variant: 'success',
+    title: '',
+    message: '',
+  });
+  const [pendingSuccessMsg, setPendingSuccessMsg] = useState<string | null>(null);
+
+  const handleStageFullyPaid = () => {
+    setRemainingBalanceVal('0');
+    setMarkedFullyPaidPending(true);
+  };
 
   const updatePaymentDraft = (
     paymentId: string,
@@ -296,36 +318,42 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
         reason: 'Edited via Artist Profile',
       }));
 
-    const addAmt = Number(newPayAmount);
-    if (dirtyPayments.length > 0 || (Number.isFinite(addAmt) && addAmt > 0)) {
+    if (dirtyPayments.length > 0) {
       payload.finance = { ...(payload.finance || {}) };
-      if (dirtyPayments.length > 0) {
-        for (const dp of dirtyPayments) {
-          if (!Number.isFinite(dp.amount) || dp.amount <= 0) {
-            setOpenSections((p) => ({ ...p, payments: true }));
-            setError(`Payment ${dp.paymentId} amount must be greater than zero.`);
-            return;
-          }
+      for (const dp of dirtyPayments) {
+        if (!Number.isFinite(dp.amount) || dp.amount <= 0) {
+          setOpenSections((p) => ({ ...p, payments: true }));
+          setError(`Payment ${dp.paymentId} amount must be greater than zero.`);
+          return;
         }
-        payload.finance.editPayments = dirtyPayments;
       }
-      if (Number.isFinite(addAmt) && addAmt > 0) {
-        payload.finance.newPayment = {
-          amount: addAmt,
-          paymentDate: newPayDate,
-          paymentMethod: newPayMethod,
-          notes: newPayNotes.trim(),
-        };
-      }
+      payload.finance.editPayments = dirtyPayments;
     }
 
     setSaving(true);
     try {
       const res = await artistService.updateComplete(artist.artistId, payload);
       window.dispatchEvent(new CustomEvent('adibrass:payments-updated'));
-      onSaved(res.message);
+      setPendingSuccessMsg(res.message);
+      setResultModal({
+        open: true,
+        variant: 'success',
+        title: 'Financial Changes Saved Successfully!',
+        message:
+          "The artist's financial information and payment status have been updated successfully.",
+      });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to save changes. Please try again.');
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Unable to save changes. Please verify your values and try again.';
+      setError(msg);
+      setResultModal({
+        open: true,
+        variant: 'error',
+        title: 'Could Not Save Changes',
+        message: msg,
+      });
     } finally {
       setSaving(false);
     }
@@ -580,75 +608,69 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
         {openSections.finance && (
           <div className="px-4 pb-4 pt-2 border-t border-white/[0.07] space-y-4">
             {primaryProject ? (
-              <ArtistPaymentFields
-                mode="edit"
-                totalPayment={totalProjectPrice}
-                onTotalPaymentChange={setTotalProjectPrice}
-                initialPayment={initialPaymentVal}
-                onInitialPaymentChange={setInitialPaymentVal}
-                remainingPayment={remainingBalanceVal}
-                onRemainingPaymentChange={setRemainingBalanceVal}
-                additionalPaid={Math.max(
-                  0,
-                  Math.round(
-                    ((primaryProject.totalPaymentsReceived || 0) -
-                      (primaryProject.initialPayment || 0)) *
-                      100
-                  ) / 100
-                )}
-                disabled={saving}
-              />
+              <div className="space-y-3">
+                <ArtistPaymentFields
+                  mode="edit"
+                  totalPayment={totalProjectPrice}
+                  onTotalPaymentChange={(v) => {
+                    setTotalProjectPrice(v);
+                    setMarkedFullyPaidPending(false);
+                  }}
+                  initialPayment={initialPaymentVal}
+                  onInitialPaymentChange={(v) => {
+                    setInitialPaymentVal(v);
+                    setMarkedFullyPaidPending(false);
+                  }}
+                  remainingPayment={remainingBalanceVal}
+                  onRemainingPaymentChange={(v) => {
+                    setRemainingBalanceVal(v);
+                    setMarkedFullyPaidPending((Number(v) || 0) === 0 && v !== '');
+                  }}
+                  additionalPaid={Math.max(
+                    0,
+                    Math.round(
+                      ((primaryProject.totalPaymentsReceived || 0) -
+                        (primaryProject.initialPayment || 0)) *
+                        100
+                    ) / 100
+                  )}
+                  disabled={saving}
+                />
+
+                {/* Mark as Fully Paid (stages pending status — saves ONLY when Save Changes is clicked) */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                  {markedFullyPaidPending || (Number(remainingBalanceVal) === 0 && (Number(totalProjectPrice) || 0) > 0) ? (
+                    <span
+                      data-testid="pending-fully-paid-badge"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/55 bg-emerald-500/18 px-3 py-1 text-xs font-bold text-emerald-neon"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>
+                        Fully Paid{markedFullyPaidPending ? ' (Pending — click Save Changes)' : ''}
+                      </span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="editor-mark-fully-paid-btn"
+                      onClick={handleStageFullyPaid}
+                      disabled={saving}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/60 bg-emerald-500/18 hover:bg-emerald-500/28 px-4 py-2 text-xs sm:text-sm font-bold text-emerald-neon shadow-[0_0_18px_rgba(0,255,102,0.22)] transition-all min-h-[40px] cursor-pointer disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>✓ Mark as Fully Paid</span>
+                    </button>
+                  )}
+                  <span className="text-[11px] text-zinc-400">
+                    Changes save only when you click <strong>Save Changes</strong>.
+                  </span>
+                </div>
+              </div>
             ) : (
               <p className="text-xs text-zinc-400 py-2">
                 No project is linked to this artist yet.
               </p>
             )}
-
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-3.5 space-y-3">
-              <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                <CreditCard className="h-3.5 w-3.5" />
-                <span>Record Additional Payment (Optional)</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-zinc-400 mb-1">Amount (ETB)</label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={newPayAmount}
-                    onChange={(e) => setNewPayAmount(e.target.value)}
-                    className="studio-input"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-zinc-400 mb-1">Payment Method</label>
-                  <select
-                    value={newPayMethod}
-                    onChange={(e) => setNewPayMethod(e.target.value as (typeof PAYMENT_METHODS)[number])}
-                    className="studio-input"
-                  >
-                    {PAYMENT_METHODS.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <DualDatePicker
-                    label="Payment Date (EC / GC)"
-                    value={newPayDate}
-                    onChange={setNewPayDate}
-                    required={false}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] uppercase tracking-wider text-zinc-400 mb-1">Payment Note</label>
-                  <input type="text" value={newPayNotes} onChange={(e) => setNewPayNotes(e.target.value)} placeholder="Optional receipt note" className="studio-input" />
-                </div>
-              </div>
-            </div>
           </div>
         )}
       </div>
@@ -830,6 +852,20 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
           )}
         </button>
       </div>
+
+      <FinancialSaveResultModal
+        open={resultModal.open}
+        variant={resultModal.variant}
+        title={resultModal.title}
+        message={resultModal.message}
+        onClose={() => {
+          const wasSuccess = resultModal.variant === 'success';
+          setResultModal((prev) => ({ ...prev, open: false }));
+          if (wasSuccess) {
+            onSaved(pendingSuccessMsg || 'Financial changes saved.');
+          }
+        }}
+      />
     </form>
   );
 };
