@@ -279,7 +279,7 @@ export const GlobalSearchBar: React.FC = () => {
           <AnimatePresence>
             {open && trimmedQuery && (
               <>
-                {/* Mobile click-away backdrop for clear visual separation */}
+                {/* Mobile click-away backdrop (starts below header so search bar stays sharp!) */}
                 {dropdownLayout.isMobile && (
                   <motion.div
                     initial={{ opacity: 0 }}
@@ -288,7 +288,8 @@ export const GlobalSearchBar: React.FC = () => {
                     transition={{ duration: 0.14 }}
                     onClick={() => setOpen(false)}
                     aria-hidden="true"
-                    className="fixed inset-0 z-[65] bg-black/50 backdrop-blur-[2px]"
+                    style={{ top: Math.max(0, dropdownLayout.top - 6) }}
+                    className="fixed inset-x-0 bottom-0 z-[65] bg-black/50 backdrop-blur-[2px]"
                   />
                 )}
 
@@ -325,11 +326,12 @@ export const GlobalSearchBar: React.FC = () => {
                     </div>
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setOpen(false)}
                       aria-label={t('common.close', 'Close')}
-                      className="h-7 w-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 shrink-0"
+                      className="relative z-10 h-7 w-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer touch-manipulation"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4 pointer-events-none" />
                     </button>
                   </div>
 
@@ -553,6 +555,8 @@ export const GlobalSearchBar: React.FC = () => {
       <div className="global-search-shell flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 sm:h-11 w-full min-w-0">
         <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-rose-400 shrink-0" />
         <input
+          id="studio-global-search"
+          name="studio-global-search"
           type="text"
           role="searchbox"
           data-testid="global-search-input"

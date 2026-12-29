@@ -46,7 +46,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0a0e]/85 backdrop-blur-2xl safe-top safe-x">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(280px,520px)_1fr] items-center gap-1.5 sm:gap-3 px-2 sm:px-6 lg:px-8 h-14 sm:h-16">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[1fr_minmax(280px,520px)_1fr] items-center gap-1.5 sm:gap-3 px-2 sm:px-6 lg:px-8 h-14 sm:h-16">
         {/* Left: Mobile Menu Button + Logo / Desktop Title */}
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 justify-self-start shrink-0">
           <button
@@ -65,7 +65,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
           <div className="topbar-mobile-only items-center shrink-0">
             <BrandLogo size="sm" variant="mark" showText={false} signal imgClassName="h-7 w-7 sm:h-9 sm:w-9" />
           </div>
-          <div className="min-w-0 hidden md:block">
+          <div className="min-w-0 hidden lg:block">
             <h1 className="font-display font-semibold text-base lg:text-lg text-white truncate">
               {pageTitle}
             </h1>
