@@ -101,12 +101,12 @@ export const NotificationBell: React.FC = () => {
       <button
         type="button"
         onClick={handleToggle}
-        className="relative h-10 w-10 rounded-xl flex items-center justify-center bg-white/[0.04] border border-white/12 hover:border-rose-500/40 hover:bg-rose-500/12 text-zinc-200 transition-all"
+        className="relative h-8 w-8 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center bg-white/[0.04] border border-white/12 hover:border-rose-500/40 hover:bg-rose-500/12 text-zinc-200 transition-all shrink-0"
         aria-label={t('nav.notifications')}
       >
-        <Bell className="h-[18px] w-[18px]" />
+        <Bell className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-[0_0_12px_rgba(225,29,72,0.7)]">
+          <span className="absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full bg-rose-600 text-white text-[9px] sm:text-[10px] font-bold flex items-center justify-center shadow-[0_0_12px_rgba(225,29,72,0.7)]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -119,7 +119,7 @@ export const NotificationBell: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[70px] sm:top-auto sm:mt-2 sm:w-96 z-50 rounded-2xl border border-emerald-400/30 bg-[#08120e] shadow-glass overflow-hidden"
+            className="fixed sm:absolute left-2 right-2 sm:left-auto sm:right-0 top-[calc(100%+6px)] sm:top-auto sm:mt-2 sm:w-96 z-50 rounded-2xl border border-emerald-400/30 bg-[#08120e] shadow-glass overflow-hidden"
           >
             <div className="px-4 py-3 border-b border-emerald-500/15 flex items-center justify-between gap-2">
               <div className="font-display font-semibold text-sm text-white">

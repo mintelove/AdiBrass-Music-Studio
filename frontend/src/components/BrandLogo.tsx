@@ -10,6 +10,8 @@ interface BrandLogoProps {
   /** Signal accent color (default crimson/magenta; emerald for success modals) */
   signalColor?: 'brand' | 'emerald';
   className?: string;
+  /** Optional override for the logo image dimensions (e.g. responsive sizing in TopBar) */
+  imgClassName?: string;
 }
 
 const FULL_LOGO_SRC = '/assets/adi-music-studio-logo.png';
@@ -22,6 +24,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   signal = false,
   signalColor = 'brand',
   className,
+  imgClassName,
 }) => {
   const effectiveVariant = variant === 'auto' ? (showText ? 'full' : 'mark') : variant;
   const ringClass = signalColor === 'emerald' ? 'signal-ring signal-ring-green' : 'signal-ring';
@@ -45,7 +48,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <img
           src={FULL_LOGO_SRC}
           alt="Adi Music Studio — 0919764840"
-          className={cn('relative z-10 w-auto object-contain logo-soft-glow', imgSize)}
+          className={cn('relative z-10 w-auto object-contain logo-soft-glow', imgSize, imgClassName)}
           draggable={false}
         />
       </div>
@@ -71,7 +74,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <img
           src={MARK_LOGO_SRC}
           alt="Adi Music Studio"
-          className={cn('relative z-10 object-contain shrink-0 logo-soft-glow', markSize)}
+          className={cn('relative z-10 object-contain shrink-0 logo-soft-glow', markSize, imgClassName)}
           draggable={false}
         />
       </div>

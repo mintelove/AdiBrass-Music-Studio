@@ -24,7 +24,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ className })
         type="button"
         onClick={() => setLanguage('en')}
         className={cn(
-          'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all min-h-[30px]',
+          'rounded-lg px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-semibold transition-all min-h-[28px] sm:min-h-[30px] leading-none',
           language === 'en'
             ? 'bg-rose-600/25 text-rose-200 border border-rose-500/45'
             : 'text-zinc-400 border border-transparent hover:text-white'
@@ -36,7 +36,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ className })
         type="button"
         onClick={() => setLanguage('am')}
         className={cn(
-          'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all min-h-[30px]',
+          'rounded-lg px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-semibold transition-all min-h-[28px] sm:min-h-[30px] leading-none',
           language === 'am'
             ? 'bg-rose-600/25 text-rose-200 border border-rose-500/45'
             : 'text-zinc-400 border border-transparent hover:text-white'
