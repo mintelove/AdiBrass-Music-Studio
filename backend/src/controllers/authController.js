@@ -32,7 +32,7 @@ export const login = asyncHandler(async (req, res) => {
     $or: [{ username: normalized }, { email: normalized }],
   }).select('+passwordHash');
 
-  if (!admin || !admin.isActive || admin.role !== 'admin') {
+  if (!admin || !admin.isActive || !['admin', 'developer_admin'].includes(admin.role)) {
     await logActivity({
       req,
       actorUsername: normalized,
@@ -180,6 +180,15 @@ export const updateProfile = asyncHandler(async (req, res) => {
   });
 
   if (existing) {
+    // Never reveal hidden developer account existence to default admin
+    const isHiddenConflict = Boolean(existing.isHidden) && req.admin.role !== 'developer_admin';
+    if (isHiddenConflict) {
+      throw new AppError(
+        'That username or email is reserved and cannot be used.',
+        409,
+        'RESERVED_VALUE'
+      );
+    }
     const conflictField = existing.username === username ? 'username' : 'email';
     throw new AppError(
       `That ${conflictField} is already assigned to another account.`,
@@ -276,9 +285,11 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const { identifier } = req.validatedBody;
   const normalized = identifier.trim().toLowerCase();
 
+  // Never generate reset tokens for hidden protected developer accounts via public forgot-password
   const admin = await Admin.findOne({
     $or: [{ username: normalized }, { email: normalized }],
     isActive: true,
+    isHidden: { $ne: true },
   }).select('+resetTokenHash +resetTokenExpiresAt');
 
   if (admin) {

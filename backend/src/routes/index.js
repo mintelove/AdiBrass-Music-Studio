@@ -478,7 +478,9 @@ router.get(
   })
 );
 
-// Unified Global Studio Search (Artists, Genres, Appointments/Schedules, Payments)
+// Unified Global Studio Search — strictly deduplicated by unique artist database _id.
+// Matches artists across name, phone, artistId, email, genre, projects, schedules, and payments,
+// merging related info onto ONE clean artist card so the same artist never appears 2-3 times.
 router.get(
   '/studio/search',
   requireAuth,
@@ -499,63 +501,126 @@ router.get(
       { normalizedFullName: { $regex: norm, $options: 'i' } },
       { artistId: { $regex: escaped, $options: 'i' } },
       { phoneNumber: { $regex: escaped, $options: 'i' } },
+      { secondaryPhoneNumber: { $regex: escaped, $options: 'i' } },
+      { email: { $regex: escaped, $options: 'i' } },
+      { preferredGenre: { $regex: escaped, $options: 'i' } },
     ];
     for (const token of phoneTokens) {
       artistOr.push({ normalizedPhoneNumber: { $regex: escapeRegex(token) } });
+      artistOr.push({ normalizedSecondaryPhoneNumber: { $regex: escapeRegex(token) } });
     }
 
-    const [artists, genres, appointments, payments] = await Promise.all([
-      Artist.find({ deletedAt: null, $or: artistOr })
-        .sort({ createdAt: -1 })
-        .limit(6)
-        .select('artistId fullName phoneNumber preferredGenre status')
-        .lean(),
-      MusicGenre.find({ name: { $regex: escaped, $options: 'i' } })
-        .sort({ name: 1 })
-        .limit(5)
-        .select('name status')
-        .lean(),
-      Appointment.find({
-        $or: [
-          { appointmentId: { $regex: escaped, $options: 'i' } },
-          { artistNameSnapshot: { $regex: escaped, $options: 'i' } },
-          { artistPhoneSnapshot: { $regex: escaped, $options: 'i' } },
-          { projectNameSnapshot: { $regex: escaped, $options: 'i' } },
-          { genreName: { $regex: escaped, $options: 'i' } },
-          { appointmentDate: { $regex: escaped, $options: 'i' } },
-        ],
+    const [directArtists, matchingProjects, genres, matchingAppointments, matchingPayments] =
+      await Promise.all([
+        Artist.find({ deletedAt: null, $or: artistOr })
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .select('artistId fullName phoneNumber preferredGenre status registrationDate originalRegistrationDate createdAt')
+          .lean(),
+        MusicProject.find({
+          deletedAt: null,
+          $or: [
+            { normalizedProjectName: { $regex: norm, $options: 'i' } },
+            { projectName: { $regex: escaped, $options: 'i' } },
+            { projectId: { $regex: escaped, $options: 'i' } },
+            { genreName: { $regex: escaped, $options: 'i' } },
+          ],
+        })
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .select('artistObjectId projectId projectName projectType genreName priority status totalProjectPrice remainingBalance paymentStatus')
+          .lean(),
+        MusicGenre.find({ name: { $regex: escaped, $options: 'i' } })
+          .sort({ name: 1 })
+          .limit(6)
+          .select('name status')
+          .lean(),
+        Appointment.find({
+          $or: [
+            { appointmentId: { $regex: escaped, $options: 'i' } },
+            { artistNameSnapshot: { $regex: escaped, $options: 'i' } },
+            { artistPhoneSnapshot: { $regex: escaped, $options: 'i' } },
+            { projectNameSnapshot: { $regex: escaped, $options: 'i' } },
+            { genreName: { $regex: escaped, $options: 'i' } },
+            { appointmentDate: { $regex: escaped, $options: 'i' } },
+          ],
+        })
+          .sort({ appointmentDate: -1, startDateTime: -1 })
+          .limit(20)
+          .select('artistObjectId appointmentId artistId artistNameSnapshot projectNameSnapshot genreName appointmentDate startTime endTime appointmentStatus priority')
+          .lean(),
+        Payment.find({
+          status: { $ne: 'Voided' },
+          $or: [
+            { paymentId: { $regex: escaped, $options: 'i' } },
+            { receiptNumber: { $regex: escaped, $options: 'i' } },
+            { artistNameSnapshot: { $regex: escaped, $options: 'i' } },
+            { projectNameSnapshot: { $regex: escaped, $options: 'i' } },
+            { referenceNumber: { $regex: escaped, $options: 'i' } },
+          ],
+        })
+          .sort({ paymentDate: -1, createdAt: -1 })
+          .limit(20)
+          .select('artistObjectId paymentId receiptNumber artistId artistNameSnapshot projectNameSnapshot amount paymentDate paymentMethod status')
+          .lean(),
+      ]);
+
+    // Deduplicate all matching artists strictly by MongoDB _id string
+    const artistMap = new Map();
+    for (const a of directArtists) {
+      artistMap.set(String(a._id), a);
+    }
+
+    const extraArtistIds = new Set();
+    for (const p of matchingProjects) {
+      const k = p.artistObjectId ? String(p.artistObjectId) : null;
+      if (k && !artistMap.has(k)) extraArtistIds.add(k);
+    }
+    for (const apt of matchingAppointments) {
+      const k = apt.artistObjectId ? String(apt.artistObjectId) : null;
+      if (k && !artistMap.has(k)) extraArtistIds.add(k);
+    }
+    for (const pay of matchingPayments) {
+      const k = pay.artistObjectId ? String(pay.artistObjectId) : null;
+      if (k && !artistMap.has(k)) extraArtistIds.add(k);
+    }
+
+    if (extraArtistIds.size > 0) {
+      const resolvedExtras = await Artist.find({
+        _id: { $in: Array.from(extraArtistIds) },
+        deletedAt: null,
       })
-        .sort({ appointmentDate: -1, startDateTime: -1 })
-        .limit(6)
-        .select('appointmentId artistId artistNameSnapshot projectNameSnapshot genreName appointmentDate startTime endTime appointmentStatus priority')
-        .lean(),
-      Payment.find({
-        status: { $ne: 'Voided' },
-        $or: [
-          { paymentId: { $regex: escaped, $options: 'i' } },
-          { receiptNumber: { $regex: escaped, $options: 'i' } },
-          { artistNameSnapshot: { $regex: escaped, $options: 'i' } },
-          { projectNameSnapshot: { $regex: escaped, $options: 'i' } },
-          { referenceNumber: { $regex: escaped, $options: 'i' } },
-        ],
-      })
-        .sort({ paymentDate: -1, createdAt: -1 })
-        .limit(6)
-        .select('paymentId receiptNumber artistId artistNameSnapshot projectNameSnapshot amount paymentDate paymentMethod status')
-        .lean(),
-    ]);
+        .select('artistId fullName phoneNumber preferredGenre status registrationDate originalRegistrationDate createdAt')
+        .lean();
+      for (const a of resolvedExtras) {
+        artistMap.set(String(a._id), a);
+      }
+    }
+
+    // Keep at most 15 unique matching artists ordered deterministically
+    const uniqueArtists = Array.from(artistMap.values()).slice(0, 15);
+    const uniqueIds = uniqueArtists.map((a) => a._id);
+    const representedIdStrings = new Set(uniqueIds.map((id) => String(id)));
 
     const todaySearchDate = getAddisAbabaDateStr();
-    const matchedArtistIds = artists.map((a) => a._id);
-    const artistApts = matchedArtistIds.length
-      ? await Appointment.find({
-          artistObjectId: { $in: matchedArtistIds },
-          appointmentStatus: { $nin: ['Cancelled'] },
-        })
-          .sort({ startDateTime: 1 })
-          .select('artistObjectId appointmentId appointmentDate startTime endTime appointmentStatus priority')
-          .lean()
-      : [];
+    const [artistApts, artistProjects] = uniqueIds.length
+      ? await Promise.all([
+          Appointment.find({
+            artistObjectId: { $in: uniqueIds },
+            appointmentStatus: { $nin: ['Cancelled'] },
+          })
+            .sort({ startDateTime: 1 })
+            .select('artistObjectId appointmentId appointmentDate startTime endTime appointmentStatus priority')
+            .lean(),
+          MusicProject.find({
+            artistObjectId: { $in: uniqueIds },
+            deletedAt: null,
+          })
+            .sort({ createdAt: -1 })
+            .select('artistObjectId projectId projectName projectType genreName priority status totalProjectPrice remainingBalance paymentStatus')
+            .lean(),
+        ])
+      : [[], []];
 
     const artistAptMap = new Map();
     for (const apt of artistApts) {
@@ -569,19 +634,50 @@ router.get(
       }
     }
 
+    const artistProjectMap = new Map();
+    for (const p of artistProjects) {
+      const k = String(p.artistObjectId);
+      if (!artistProjectMap.has(k)) {
+        artistProjectMap.set(k, p);
+      }
+    }
+
+    // Only return standalone appointments/payments whose artist is NOT already in uniqueArtists
+    // (guarantees zero duplicate artist cards!)
+    const standaloneAppointments = matchingAppointments
+      .filter((a) => !representedIdStrings.has(String(a.artistObjectId || '')))
+      .slice(0, 5);
+    const standalonePayments = matchingPayments
+      .filter((p) => !representedIdStrings.has(String(p.artistObjectId || '')))
+      .slice(0, 5);
+
     return res.status(200).json({
       success: true,
       data: {
-        artists: artists.map((a) => {
-          const apt = artistAptMap.get(String(a._id));
+        artists: uniqueArtists.map((a) => {
+          const k = String(a._id);
+          const apt = artistAptMap.get(k);
+          const proj = artistProjectMap.get(k);
           return {
-            id: a._id.toString(),
+            id: k,
             artistId: a.artistId,
             fullName: a.fullName,
             phoneNumber: a.phoneNumber,
             preferredGenre: a.preferredGenre,
             status: a.status,
+            registrationDate: (a.registrationDate || a.createdAt)?.toISOString?.() || null,
             scheduleStatus: apt ? apt.appointmentStatus : 'Schedule Pending',
+            primaryProject: proj
+              ? {
+                  projectId: proj.projectId,
+                  projectName: proj.projectName,
+                  projectType: proj.projectType,
+                  priority: proj.priority || 'Normal',
+                  status: proj.status,
+                  remainingBalance: proj.remainingBalance ?? 0,
+                  paymentStatus: proj.paymentStatus || 'Unpaid',
+                }
+              : null,
             upcomingAppointment: apt
               ? {
                   appointmentId: apt.appointmentId,
@@ -599,7 +695,7 @@ router.get(
           name: g.name,
           status: g.status,
         })),
-        appointments: appointments.map((a) => ({
+        appointments: standaloneAppointments.map((a) => ({
           id: a._id.toString(),
           appointmentId: a.appointmentId,
           artistId: a.artistId,
@@ -612,7 +708,7 @@ router.get(
           status: a.appointmentStatus,
           priority: a.priority,
         })),
-        payments: payments.map((p) => ({
+        payments: standalonePayments.map((p) => ({
           id: p._id.toString(),
           paymentId: p.paymentId,
           receiptNumber: p.receiptNumber,

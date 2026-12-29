@@ -25,7 +25,17 @@ interface GlobalSearchData {
     phoneNumber: string;
     preferredGenre: string;
     status: string;
+    registrationDate?: string | null;
     scheduleStatus?: string;
+    primaryProject?: {
+      projectId: string;
+      projectName: string;
+      projectType: 'Single' | 'Album';
+      priority: 'Normal' | 'Urgent';
+      status: string;
+      remainingBalance: number;
+      paymentStatus: string;
+    } | null;
     upcomingAppointment?: {
       appointmentId: string;
       appointmentDate: string;
@@ -375,11 +385,16 @@ export const GlobalSearchBar: React.FC = () => {
                                           {a.fullName}
                                         </div>
 
-                                        {/* Row 2: Artist ID + schedule status pills */}
+                                        {/* Row 2: Artist ID + project type + schedule status pills */}
                                         <div className="flex flex-wrap items-center gap-1.5">
                                           <span className="rounded-md border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300 whitespace-nowrap">
                                             {a.artistId}
                                           </span>
+                                          {a.primaryProject && (
+                                            <span className="rounded-md border border-purple-400/35 bg-purple-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200 whitespace-nowrap">
+                                              {a.primaryProject.projectType}
+                                            </span>
+                                          )}
                                           <span
                                             className={
                                               isPending
@@ -395,13 +410,21 @@ export const GlobalSearchBar: React.FC = () => {
                                           </span>
                                         </div>
 
-                                        {/* Row 3: Contact + genre details */}
+                                        {/* Row 3: Contact + genre + project/balance summary */}
                                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400">
                                           <span className="tabular-nums whitespace-nowrap">{a.phoneNumber}</span>
                                           {a.preferredGenre && (
                                             <>
                                               <span className="text-zinc-600" aria-hidden="true">•</span>
                                               <span className="break-words">{a.preferredGenre}</span>
+                                            </>
+                                          )}
+                                          {a.primaryProject && a.primaryProject.remainingBalance > 0 && (
+                                            <>
+                                              <span className="text-zinc-600" aria-hidden="true">•</span>
+                                              <span className="text-amber-300 font-semibold whitespace-nowrap">
+                                                {formatETB(a.primaryProject.remainingBalance)} due
+                                              </span>
                                             </>
                                           )}
                                         </div>

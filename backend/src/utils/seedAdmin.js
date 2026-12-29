@@ -39,10 +39,11 @@ async function seedAdmin() {
   try {
     const shouldUpdate = process.argv.includes('--update');
 
-    // Hard single-admin check: NEVER create a second account under ANY circumstance
-    const totalAdmins = await Admin.countDocuments({});
+    // Hard check: NEVER create a second primary admin account (ignores hidden developer_admin)
+    const primaryQuery = { accountKind: { $ne: 'developer_admin' }, isHidden: { $ne: true } };
+    const totalAdmins = await Admin.countDocuments(primaryQuery);
     if (totalAdmins > 0) {
-      const existing = await Admin.findOne({});
+      const existing = await Admin.findOne(primaryQuery);
       if (!shouldUpdate) {
         logger.info(
           `Single-admin account already exists (username: ${existing.username}, email: ${existing.email}). Refusing to create additional accounts. Pass --update to safely update its credentials.`

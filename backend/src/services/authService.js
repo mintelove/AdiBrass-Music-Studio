@@ -20,7 +20,7 @@ export function signAuthToken(admin, expiresInOverride = null) {
   return jwt.sign(
     {
       sub: admin._id.toString(),
-      role: 'admin',
+      role: admin.role || 'admin',
       tv: admin.tokenVersion || 0,
     },
     env.jwtSecret,

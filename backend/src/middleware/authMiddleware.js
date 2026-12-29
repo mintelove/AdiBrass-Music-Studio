@@ -17,6 +17,21 @@ export const requireDatabase = asyncHandler(async (_req, _res, next) => {
   return next();
 });
 
+export function isDeveloperAdmin(admin) {
+  return Boolean(admin && admin.role === 'developer_admin');
+}
+
+export function isAuthorizedAdmin(admin) {
+  return Boolean(admin && (admin.role === 'admin' || admin.role === 'developer_admin'));
+}
+
+export const requireDeveloperAdmin = asyncHandler(async (req, _res, next) => {
+  if (!isDeveloperAdmin(req.admin)) {
+    throw new AppError('You do not have permission to perform this action.', 403, 'FORBIDDEN');
+  }
+  return next();
+});
+
 export const requireAuth = asyncHandler(async (req, _res, next) => {
   let token = req.cookies?.[env.cookieName] || null;
   const authHeader = req.headers.authorization;
@@ -45,7 +60,7 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   }
 
   const admin = await Admin.findById(payload.sub);
-  if (!admin || !admin.isActive || admin.role !== 'admin') {
+  if (!admin || !admin.isActive || !isAuthorizedAdmin(admin)) {
     throw new AppError('Your session is no longer valid. Please sign in again.', 401, 'INVALID_SESSION');
   }
 

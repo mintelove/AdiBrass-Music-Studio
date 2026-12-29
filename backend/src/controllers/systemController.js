@@ -25,23 +25,40 @@ import { escapeRegex } from '../utils/phone.js';
 import { AppError } from '../utils/AppError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+async function getHiddenAdminUsernames() {
+  const hidden = await Admin.find({ isHidden: true }).select('username').lean();
+  return hidden.map((h) => String(h.username || '').toLowerCase()).filter(Boolean);
+}
+
 export const getSecurityOverview = asyncHandler(async (req, res) => {
+  const isDev = req.admin?.role === 'developer_admin';
   const admin = await Admin.findById(req.admin._id);
   const policy = await getRuntimeSecurityPolicy();
-  const totalAdminAccounts = await Admin.countDocuments({});
+  const visibleAdminFilter = isDev ? {} : { isHidden: { $ne: true } };
+  const totalAdminAccounts = await Admin.countDocuments(visibleAdminFilter);
+  const hiddenUsernames = isDev ? [] : await getHiddenAdminUsernames();
 
-  const recentEvents = await ActivityLog.find({
+  const eventFilter = {
     module: { $in: ['auth', 'settings', 'backup', 'restore'] },
-  })
+  };
+  if (hiddenUsernames.length > 0) {
+    eventFilter.actorUsername = { $nin: hiddenUsernames };
+  }
+
+  const recentEvents = await ActivityLog.find(eventFilter)
     .sort({ createdAt: -1 })
     .limit(20)
     .lean();
 
-  const failedLogins24h = await ActivityLog.countDocuments({
+  const failedFilter = {
     module: 'auth',
     action: { $in: ['login_failure', 'account_locked'] },
     createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-  });
+  };
+  if (hiddenUsernames.length > 0) {
+    failedFilter.actorUsername = { $nin: hiddenUsernames };
+  }
+  const failedLogins24h = await ActivityLog.countDocuments(failedFilter);
 
   return res.status(200).json({
     success: true,
@@ -155,6 +172,12 @@ export const listActivityLogs = asyncHandler(async (req, res) => {
     if (moduleFilter) f.module = moduleFilter;
     if (resultFilter && ['Success', 'Failure'].includes(resultFilter)) f.result = resultFilter;
     if (hasDate) f.createdAt = dateCond;
+    if (req.admin?.role !== 'developer_admin') {
+      const hiddenUsernames = await getHiddenAdminUsernames();
+      if (hiddenUsernames.length > 0) {
+        f.actorUsername = { $nin: hiddenUsernames };
+      }
+    }
     if (q) {
       const rx = new RegExp(escapeRegex(q), 'i');
       f.$or = [{ actorUsername: rx }, { action: rx }, { targetId: rx }, { details: rx }];
@@ -355,7 +378,7 @@ export const restoreBackup = asyncHandler(async (req, res) => {
 export const resetDatabase = asyncHandler(async (req, res) => {
   const { currentPassword, confirmPassword, confirmation } = req.body;
 
-  if (!req.admin || req.admin.role !== 'admin') {
+  if (!req.admin || !['admin', 'developer_admin'].includes(req.admin.role)) {
     await logActivity({
       req,
       action: 'database_reset_denied',
@@ -418,7 +441,11 @@ export const resetDatabase = asyncHandler(async (req, res) => {
 
   try {
     const result = await resetBusinessDatabase({ performedBy: admin.username });
-    const preservedAdminCount = await Admin.countDocuments({});
+    const actualPreservedAdmins = await Admin.countDocuments({});
+    const visiblePreservedAdmins =
+      admin.role === 'developer_admin'
+        ? actualPreservedAdmins
+        : await Admin.countDocuments({ isHidden: { $ne: true } });
 
     await logActivity({
       req,
@@ -429,9 +456,8 @@ export const resetDatabase = asyncHandler(async (req, res) => {
         totalDeleted: result.totalDeleted,
         deletedCounts: result.deletedCounts,
         resetCounters: result.resetCounters,
-        preservedAdminCount,
       },
-      details: `Cleared ${result.totalDeleted} business records; snapshot: ${result.preResetBackupId || 'none'}; preserved ${preservedAdminCount} admin account(s).`,
+      details: `Cleared ${result.totalDeleted} business records; snapshot: ${result.preResetBackupId || 'none'}.`,
     });
 
     return res.status(200).json({
@@ -439,7 +465,7 @@ export const resetDatabase = asyncHandler(async (req, res) => {
       message: `Database reset complete. ${result.totalDeleted} business records removed. Safety snapshot: ${result.preResetBackupId}.`,
       data: {
         ...result,
-        preservedAdminCount,
+        preservedAdminCount: visiblePreservedAdmins,
       },
     });
   } catch (err) {

@@ -23,6 +23,7 @@ import {
 import { GlassCard } from '../components/GlassCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { ScheduleAppointmentPopup } from '../components/ScheduleAppointmentPopup';
+import { ArtistCompleteEditor } from '../components/ArtistCompleteEditor';
 import { artistService } from '../services/artistService';
 import { appointmentService } from '../services/appointmentService';
 import { usePreferences } from '../contexts/PreferencesContext';
@@ -47,6 +48,9 @@ export const ArtistProfilePage: React.FC = () => {
   // Unified Add / Reschedule popup state
   const [schedulePopupOpen, setSchedulePopupOpen] = useState(false);
   const [schedulePopupTarget, setSchedulePopupTarget] = useState<Appointment | null>(null);
+
+  // Inline Complete Profile Editor (keeps everything inside the existing GlassPopup!)
+  const [editingComplete, setEditingComplete] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -115,6 +119,23 @@ export const ArtistProfilePage: React.FC = () => {
     );
   }
 
+  if (editingComplete) {
+    return (
+      <ArtistCompleteEditor
+        artist={artist}
+        projects={projects}
+        payments={payments}
+        appointments={appointments}
+        onCancel={() => setEditingComplete(false)}
+        onSaved={(msg) => {
+          setEditingComplete(false);
+          setFeedback(msg);
+          void loadAll();
+        }}
+      />
+    );
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -173,7 +194,14 @@ export const ArtistProfilePage: React.FC = () => {
               </div>
 
               <p className="text-[11px] text-zinc-500">
-                Registered on {formatDate(artist.createdAt.slice(0, 10))}
+                Registered on {formatDate((artist.registrationDate || artist.createdAt).slice(0, 10))}
+                {artist.originalRegistrationDate &&
+                  artist.originalRegistrationDate.slice(0, 10) !==
+                    (artist.registrationDate || artist.createdAt).slice(0, 10) && (
+                    <span className="ml-2 text-zinc-400">
+                      (Original: {formatDate(artist.originalRegistrationDate.slice(0, 10))})
+                    </span>
+                  )}
               </p>
             </div>
           </div>
@@ -200,10 +228,18 @@ export const ArtistProfilePage: React.FC = () => {
                 <span>{t('schedule.addSchedule')}</span>
               </button>
             )}
-            <Link to={`/artists/${artist.artistId}/edit`} className="studio-btn-ghost">
+            <button
+              type="button"
+              data-testid="profile-complete-edit-btn"
+              onClick={() => {
+                setFeedback(null);
+                setEditingComplete(true);
+              }}
+              className="studio-btn-ghost"
+            >
               <Edit3 className="h-4 w-4" />
               <span>Edit Profile</span>
-            </Link>
+            </button>
             <Link
               to={`/payments?artistId=${encodeURIComponent(artist.artistId)}`}
               className="studio-btn-ghost"

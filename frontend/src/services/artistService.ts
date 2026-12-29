@@ -5,6 +5,7 @@ import type {
   ArtistPayload,
   ArtistPaymentRecord,
   ArtistSearchResult,
+  CompleteArtistUpdatePayload,
   PaginationMeta,
   QuickRegisterPayload,
   StudioOverviewData,
@@ -100,6 +101,16 @@ export const artistService = {
       }
     );
     return { artist: res.data.artist, message: res.message || 'Artist updated.' };
+  },
+
+  async updateComplete(id: string, payload: CompleteArtistUpdatePayload) {
+    const res = await apiRequest<
+      ApiSuccess<{ artistId: string; changedFields: string[]; warnings: string[] }>
+    >(`/api/artists/${encodeURIComponent(id)}/complete`, {
+      method: 'PUT',
+      body: payload,
+    });
+    return { ...res.data, message: res.message || 'Artist profile updated.' };
   },
 
   async remove(id: string) {

@@ -94,6 +94,29 @@ const artistSchema = new mongoose.Schema(
       enum: ['Active', 'Inactive', 'Archived'],
       default: 'Active',
     },
+    registrationDate: {
+      type: Date,
+      default: null,
+    },
+    originalRegistrationDate: {
+      type: Date,
+      default: null,
+    },
+    registrationDateHistory: {
+      type: [
+        new mongoose.Schema(
+          {
+            previousDate: { type: Date, default: null },
+            newDate: { type: Date, required: true },
+            changedBy: { type: String, default: 'admin', trim: true },
+            changedAt: { type: Date, default: Date.now },
+            note: { type: String, default: '', trim: true, maxlength: 300 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     deletedAt: {
       type: Date,
       default: null,

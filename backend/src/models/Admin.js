@@ -34,16 +34,38 @@ const adminSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin'],
+      enum: ['admin', 'developer_admin'],
       default: 'admin',
       immutable: true,
     },
-    // Database-level hard lock enforcing EXACTLY ONE Admin account in the system
+    displayRole: {
+      type: String,
+      enum: ['Admin', 'Developer Admin'],
+      default: 'Admin',
+      immutable: true,
+    },
+    // Account kind enforces at most ONE primary admin and at most ONE hidden developer admin
+    accountKind: {
+      type: String,
+      enum: ['primary_admin', 'developer_admin'],
+      default: 'primary_admin',
+      immutable: true,
+    },
+    // Legacy singleton field kept nullable for backward compatibility with existing docs
     singletonKey: {
       type: String,
-      enum: ['PRIMARY_ADMIN'],
-      default: 'PRIMARY_ADMIN',
-      unique: true,
+      default: null,
+    },
+    // Backend-enforced invisibility: hidden developer admin is never returned to default admin
+    isHidden: {
+      type: Boolean,
+      default: false,
+      immutable: true,
+    },
+    // Protected account cannot be modified/deleted/reset by default admin
+    protectedAccount: {
+      type: Boolean,
+      default: false,
       immutable: true,
     },
     // Incremented on logout/password change/reset to immediately revoke prior JWTs
@@ -99,10 +121,31 @@ const adminSchema = new mongoose.Schema(
         delete ret.resetTokenHash;
         delete ret.resetTokenExpiresAt;
         delete ret.singletonKey;
+        delete ret.accountKind;
+        delete ret.isHidden;
+        delete ret.protectedAccount;
         delete ret.tokenVersion;
         return ret;
       },
     },
+  }
+);
+
+// Enforce at most ONE default primary admin AND at most ONE hidden developer admin
+adminSchema.index(
+  { accountKind: 1 },
+  {
+    name: 'unique_primary_admin',
+    unique: true,
+    partialFilterExpression: { accountKind: 'primary_admin' },
+  }
+);
+adminSchema.index(
+  { accountKind: 1 },
+  {
+    name: 'unique_developer_admin',
+    unique: true,
+    partialFilterExpression: { accountKind: 'developer_admin' },
   }
 );
 

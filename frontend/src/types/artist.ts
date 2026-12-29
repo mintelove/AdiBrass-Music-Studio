@@ -50,6 +50,15 @@ export interface Artist {
     endTime: string;
     appointmentStatus: string;
   } | null;
+  registrationDate?: string | null;
+  originalRegistrationDate?: string | null;
+  registrationDateHistory?: Array<{
+    previousDate: string | null;
+    newDate: string;
+    changedBy: string;
+    changedAt: string;
+    note: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 }
@@ -102,15 +111,78 @@ export interface ArtistPayload {
 
 export interface ArtistPaymentRecord {
   id: string;
+  paymentId?: string;
   paymentDate: string;
   projectObjectId: string;
   projectId: string;
   projectName: string;
   amountPaid: number;
+  refundedAmount?: number;
   paymentMethod: string;
+  referenceNumber?: string;
   receiptNumber: string | null;
   notes: string;
+  status?: string;
   source: string;
+}
+
+export interface CompleteArtistUpdatePayload {
+  artist?: {
+    fullName?: string;
+    phoneNumber?: string;
+    secondaryPhoneNumber?: string;
+    gender?: 'Male' | 'Female' | 'Other' | '';
+    email?: string;
+    city?: string;
+    preferredLanguage?: string;
+    preferredGenreId?: string | null;
+    preferredGenre?: string;
+    status?: ArtistStatus;
+    notes?: string;
+    registrationDate?: string;
+    registrationDateNote?: string;
+  };
+  project?: {
+    projectId: string;
+    projectName?: string;
+    genreId?: string | null;
+    genreName?: string;
+    priority?: 'Normal' | 'Urgent';
+    status?: string;
+    notes?: string;
+    totalProjectPrice?: number;
+    sampleRecordingDate?: string;
+    expectedNextVisitDate?: string;
+    finalRecordingAppointmentDate?: string;
+  };
+  schedule?: {
+    appointmentId?: string;
+    appointmentDate: string;
+    startTime: string;
+    endTime: string;
+    priority?: 'Normal' | 'Urgent';
+    appointmentStatus?: string;
+    studioRoom?: string;
+    producerNotes?: string;
+    rescheduleReason?: string;
+  };
+  finance?: {
+    editPayments?: Array<{
+      paymentId: string;
+      amount?: number;
+      paymentDate?: string;
+      paymentMethod?: 'Cash' | 'Bank Transfer' | 'Telebirr' | 'Other';
+      notes?: string;
+      reason?: string;
+    }>;
+    newPayment?: {
+      amount: number;
+      paymentDate: string;
+      paymentMethod: 'Cash' | 'Bank Transfer' | 'Telebirr' | 'Other';
+      notes?: string;
+      referenceNumber?: string;
+    };
+  };
 }
 
 export interface PaginationMeta {
