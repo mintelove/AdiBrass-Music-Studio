@@ -2,13 +2,13 @@ import type { ApiErrorBody } from '../types/auth';
 
 function resolveApiBaseUrl(): string {
   // Support both VITE_API_BASE_URL and VITE_API_URL (Render/Vite conventions).
-  // Strip any trailing slashes or trailing /api so endpoints never become /api/api/...
+  // Strip any trailing slashes or trailing /api or /api/v1 so endpoints never become /api/v1/api/...
   const raw = (
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
     ''
   ).trim();
-  return raw.replace(/\/+$/, '').replace(/\/api$/i, '');
+  return raw.replace(/\/+$/, '').replace(/\/api(\/v\d+)?$/i, '');
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
