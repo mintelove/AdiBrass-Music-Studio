@@ -88,7 +88,7 @@ export const notificationService = {
       '/api/notifications/web-push/subscribe',
       {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: payload,
       }
     );
     return res.data;
@@ -99,7 +99,7 @@ export const notificationService = {
       '/api/notifications/web-push/subscribe',
       {
         method: 'DELETE',
-        body: JSON.stringify({ endpoint }),
+        body: { endpoint },
       }
     );
     return res.data;
@@ -114,7 +114,7 @@ export const notificationService = {
       '/api/notifications/web-push/test',
       {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: payload,
       }
     );
     return res.data;
