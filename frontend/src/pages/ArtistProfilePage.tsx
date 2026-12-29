@@ -24,7 +24,6 @@ import { GlassCard } from '../components/GlassCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { ScheduleAppointmentPopup } from '../components/ScheduleAppointmentPopup';
 import { ArtistCompleteEditor } from '../components/ArtistCompleteEditor';
-import { ArtistFinancialEditor } from '../components/ArtistFinancialEditor';
 import { artistService } from '../services/artistService';
 import { appointmentService } from '../services/appointmentService';
 import { usePreferences } from '../contexts/PreferencesContext';
@@ -50,9 +49,8 @@ export const ArtistProfilePage: React.FC = () => {
   const [schedulePopupOpen, setSchedulePopupOpen] = useState(false);
   const [schedulePopupTarget, setSchedulePopupTarget] = useState<Appointment | null>(null);
 
-  // Inline Complete Profile Editor & Direct Financial Correction Editor
+  // Inline Complete Profile Editor (reuses the single original payment fields inside section 4)
   const [editingComplete, setEditingComplete] = useState(false);
-  const [editingFinancials, setEditingFinancials] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -260,41 +258,13 @@ export const ArtistProfilePage: React.FC = () => {
         </div>
       </GlassCard>
 
-      {/* Financial Summary Cards (Real MongoDB aggregates) + Direct Correction Button */}
+      {/* Financial Summary Cards (Real MongoDB values — edit via Edit Profile → 4. Financial Information) */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-emerald-300">
             Financial Summary
           </h3>
-          {projects.length > 0 && !editingFinancials && (
-            <button
-              type="button"
-              data-testid="profile-edit-financials-btn"
-              onClick={() => {
-                setFeedback(null);
-                setEditingFinancials(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-neon hover:bg-emerald-500/25 transition-colors min-h-[38px] cursor-pointer"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>Edit Financial Information</span>
-            </button>
-          )}
         </div>
-
-        {editingFinancials && (
-          <ArtistFinancialEditor
-            artist={artist}
-            projects={projects}
-            payments={payments}
-            onCancel={() => setEditingFinancials(false)}
-            onSaved={(msg) => {
-              setEditingFinancials(false);
-              setFeedback(msg);
-              void loadAll();
-            }}
-          />
-        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <GlassCard className="p-5">

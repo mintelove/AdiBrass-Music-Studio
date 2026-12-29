@@ -10,13 +10,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { DualDatePicker } from './DualDatePicker';
+import { ArtistPaymentFields } from './ArtistPaymentFields';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { useFeedback } from '../contexts/FeedbackContext';
 import { artistService } from '../services/artistService';
 import { genreService } from '../services/genreService';
 import { ApiError, type ExistingArtistHint } from '../services/api';
 import { getAddisAbabaTodayStr } from '../utils/ethiopianCalendar';
-import { formatETB } from '../utils/money';
 import type { MusicGenre } from '../types/genre';
 import { cn } from '../utils/cn';
 
@@ -75,7 +75,6 @@ export const QuickArtistModal: React.FC<QuickArtistModalProps> = ({
 
   const totalNum = Number(totalPayment) || 0;
   const initNum = Number(initialPayment) || 0;
-  const remainingAmount = Math.round((totalNum - initNum) * 100) / 100;
   const invalidBalance = initNum < 0 || (totalNum > 0 && initNum > totalNum);
 
   const resetForm = () => {
@@ -297,79 +296,17 @@ export const QuickArtistModal: React.FC<QuickArtistModalProps> = ({
                 </div>
               </div>
 
-              {/* Payment Calculation Box */}
-              <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium uppercase tracking-wider text-zinc-300">
-                      {t('quick.totalPayment')} *
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="0.01"
-                      value={totalPayment}
-                      onChange={(e) => setTotalPayment(e.target.value)}
-                      placeholder="0.00"
-                      className="studio-input tabular-nums"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium uppercase tracking-wider text-zinc-300">
-                      {t('quick.initialPayment')}
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={initialPayment}
-                      onChange={(e) => setInitialPayment(e.target.value)}
-                      placeholder="0.00"
-                      className="studio-input tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium uppercase tracking-wider text-zinc-300">
-                      {t('quick.remainingAmount')}
-                    </label>
-                    <div
-                      className={cn(
-                        'flex flex-col justify-center rounded-xl border px-4 min-h-[46px] tabular-nums',
-                        invalidBalance
-                          ? 'border-rose-500/50 bg-rose-500/12 text-rose-200'
-                          : 'border-emerald-500/30 bg-black/40 text-emerald-neon'
-                      )}
-                    >
-                      <span className="font-display font-bold text-base">
-                        {formatETB(Math.max(0, remainingAmount))}
-                      </span>
-                      <span className="text-[10px] text-zinc-400">{t('quick.autoCalc')}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {initNum > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="text-xs text-zinc-400 mr-1">{t('quick.paymentMethod')}:</span>
-                    {(['Cash', 'Bank Transfer', 'Telebirr', 'Other'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setPaymentMethod(m)}
-                        className={cn(
-                          'rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors',
-                          paymentMethod === m
-                            ? 'bg-emerald-500/20 text-emerald-neon border-emerald-400/40'
-                            : 'bg-black/30 text-zinc-400 border-white/10 hover:text-white'
-                        )}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* Payment Calculation Box (shared reusable component) */}
+              <ArtistPaymentFields
+                mode="register"
+                totalPayment={totalPayment}
+                onTotalPaymentChange={setTotalPayment}
+                initialPayment={initialPayment}
+                onInitialPaymentChange={setInitialPayment}
+                paymentMethod={paymentMethod}
+                onPaymentMethodChange={setPaymentMethod}
+                showPaymentMethod
+              />
 
               {/* Optional Dates (EC / GC DualDatePicker) */}
               <div className="space-y-3">

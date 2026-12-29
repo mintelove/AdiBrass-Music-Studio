@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   CalendarClock,
@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { DualDatePicker } from './DualDatePicker';
+import { ArtistPaymentFields } from './ArtistPaymentFields';
 import { artistService } from '../services/artistService';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { ApiError } from '../services/api';
@@ -91,7 +92,7 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
     artist: true,
     project: Boolean(primaryProject),
     schedule: false,
-    finance: false,
+    finance: Boolean(primaryProject),
     payments: false,
     registration: false,
     additional: false,
@@ -186,23 +187,6 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Live financial preview (integer-safe preview matching backend formula)
-  const liveFinance = useMemo(() => {
-    const agreed = Number(totalProjectPrice) || primaryProject?.totalProjectPrice || 0;
-    let totalPaid = 0;
-    for (const p of payments) {
-      if (p.paymentId && paymentDrafts[p.paymentId]) {
-        totalPaid += Math.max(0, Number(paymentDrafts[p.paymentId].amount) || 0) - (p.refundedAmount || 0);
-      } else {
-        totalPaid += Math.max(0, Number(p.amountPaid) || 0) - (p.refundedAmount || 0);
-      }
-    }
-    const additional = Math.max(0, Number(newPayAmount) || 0);
-    const projectedPaid = Math.round((totalPaid + additional) * 100) / 100;
-    const projectedRemaining = Math.max(0, Math.round((agreed - projectedPaid) * 100) / 100);
-    return { agreed, projectedPaid, projectedRemaining };
-  }, [totalProjectPrice, primaryProject, payments, paymentDrafts, newPayAmount]);
 
   const updatePaymentDraft = (
     paymentId: string,
@@ -584,77 +568,32 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
         )}
       </div>
 
-      {/* 4. Financial Information */}
+      {/* 4. Financial Information (reuses the exact original ArtistPaymentFields — zero duplicate fields!) */}
       <div className="rounded-2xl border border-white/12 bg-black/45 overflow-hidden">
         {renderSectionHeader(
           'finance',
           '4. Financial Information',
-          `Balance: ${formatETB(liveFinance.projectedRemaining)} • Total: ${formatETB(liveFinance.agreed)}`,
+          `Remaining: ${formatETB(Number(remainingBalanceVal) || 0)} • Total: ${formatETB(Number(totalProjectPrice) || 0)}`,
           Wallet,
           'text-emerald-neon'
         )}
         {openSections.finance && (
           <div className="px-4 pb-4 pt-2 border-t border-white/[0.07] space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <div className="text-[10px] uppercase text-zinc-400">Agreed Total</div>
-                <div className="font-bold text-sm text-white mt-0.5 tabular-nums">{formatETB(liveFinance.agreed)}</div>
-              </div>
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                <div className="text-[10px] uppercase text-emerald-300">Projected Paid</div>
-                <div className="font-bold text-sm text-emerald-neon mt-0.5 tabular-nums">{formatETB(liveFinance.projectedPaid)}</div>
-              </div>
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-                <div className="text-[10px] uppercase text-amber-300">Remaining</div>
-                <div className="font-bold text-sm text-amber-200 mt-0.5 tabular-nums">{formatETB(liveFinance.projectedRemaining)}</div>
-              </div>
-            </div>
-
-            {primaryProject && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-emerald-300 mb-1">
-                    Initial Payment (ETB)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    value={initialPaymentVal}
-                    onChange={(e) => setInitialPaymentVal(e.target.value)}
-                    className="studio-input font-semibold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-zinc-200 mb-1">
-                    Total Payment (ETB)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
-                    value={totalProjectPrice}
-                    onChange={(e) => setTotalProjectPrice(e.target.value)}
-                    className="studio-input font-semibold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-amber-300 mb-1">
-                    Remaining Payment (ETB)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    value={remainingBalanceVal}
-                    onChange={(e) => setRemainingBalanceVal(e.target.value)}
-                    className="studio-input font-semibold tabular-nums !border-amber-400/45 text-amber-200"
-                  />
-                </div>
-              </div>
+            {primaryProject ? (
+              <ArtistPaymentFields
+                mode="edit"
+                totalPayment={totalProjectPrice}
+                onTotalPaymentChange={setTotalProjectPrice}
+                initialPayment={initialPaymentVal}
+                onInitialPaymentChange={setInitialPaymentVal}
+                remainingPayment={remainingBalanceVal}
+                onRemainingPaymentChange={setRemainingBalanceVal}
+                disabled={saving}
+              />
+            ) : (
+              <p className="text-xs text-zinc-400 py-2">
+                No project is linked to this artist yet.
+              </p>
             )}
 
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-3.5 space-y-3">
