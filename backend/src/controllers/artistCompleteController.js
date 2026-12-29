@@ -526,7 +526,11 @@ export async function applyFinancialCorrections({
   await project.save(opts);
 
   if (auditEntries.length > 0) {
-    await FinancialAuditLog.create(auditEntries, opts);
+    // Mongoose 8 requires `{ ordered: true }` whenever create() receives >1 docs with a session
+    await FinancialAuditLog.create(
+      auditEntries,
+      session ? { session, ordered: true } : { ordered: true }
+    );
   }
 
   return {
@@ -1191,15 +1195,16 @@ export const updateArtistComplete = asyncHandler(async (req, res) => {
       mergedFinanceInput.totalAmountPaid !== undefined ||
       (Array.isArray(mergedFinanceInput.editPayments) && mergedFinanceInput.editPayments.length > 0);
 
+    let financialOutcome = null;
     if (hasFinanceCorrection && targetProject) {
-      const outcome = await applyFinancialCorrections({
+      financialOutcome = await applyFinancialCorrections({
         artist,
         project: targetProject,
         financeInput: mergedFinanceInput,
         actor,
         session,
       });
-      changedFields.push(...outcome.changedFields);
+      changedFields.push(...financialOutcome.changedFields);
     }
 
     // 4b. Explicit new additional payment (with ALL required Payment schema fields!)
@@ -1286,7 +1291,21 @@ export const updateArtistComplete = asyncHandler(async (req, res) => {
       );
     }
 
-    return { artist, changedFields, warnings };
+    return {
+      artist,
+      project: targetProject,
+      financials: financialOutcome?.correctedState || (targetProject
+        ? {
+            initialPayment: Number(targetProject.initialPayment || 0),
+            totalProjectPrice: Number(targetProject.totalProjectPrice || 0),
+            totalPaymentsReceived: Number(targetProject.totalPaymentsReceived || 0),
+            remainingBalance: Number(targetProject.remainingBalance || 0),
+            paymentStatus: targetProject.paymentStatus,
+          }
+        : null),
+      changedFields,
+      warnings,
+    };
   });
 
   await logActivity({
@@ -1306,6 +1325,8 @@ export const updateArtistComplete = asyncHandler(async (req, res) => {
         : 'No changes detected.',
     data: {
       artistId: result.artist.artistId,
+      projectId: result.project?.projectId || null,
+      financials: result.financials,
       changedFields: result.changedFields,
       warnings: result.warnings,
       transactionMode,

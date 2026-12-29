@@ -50,8 +50,9 @@ export function errorHandler(err, req, res, _next) {
   if (statusCode >= 500) {
     logger.error(`${req.method} ${req.originalUrl} -> ${statusCode}`, {
       code,
+      errorName: err.name,
       reason: err.message,
-      ...(env.isProduction ? {} : { stack: err.stack }),
+      stack: err.stack,
     });
   }
 
