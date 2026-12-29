@@ -1,0 +1,1 @@
+const e=["Registered","Planning","Awaiting Artist Contact","Appointment Scheduled","Ready for Recording","In Recording","Recording Completed","Mixing","Mastering","Completed","Cancelled"],n=["Pending","In Recording","Recording Completed","Mixing","Mastering","Completed"];export{e as P,n as T};

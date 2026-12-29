@@ -1,0 +1,1228 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background-color: #08080b;
+    color-scheme: dark;
+    color: #f4f4f5;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: #08080b;
+    overflow-x: clip;
+  }
+
+  /* Consistent form controls across Chrome, Edge & Safari iOS */
+  input,
+  select,
+  textarea,
+  button {
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type='checkbox'] {
+    -webkit-appearance: checkbox;
+    appearance: checkbox;
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  /* Refined crimson/charcoal scrollbar */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #08080b;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(225, 29, 72, 0.32);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(236, 72, 153, 0.55);
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: rgba(18, 17, 23, 0.9);
+    background-image: linear-gradient(
+      145deg,
+      rgba(28, 25, 34, 0.78) 0%,
+      rgba(13, 12, 17, 0.86) 100%
+    );
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  @supports not ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+    .glass-panel {
+      background: rgba(16, 15, 21, 0.97);
+    }
+  }
+
+  .glass-panel-hover {
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  }
+
+  .glass-panel-hover:hover {
+    border-color: rgba(225, 29, 72, 0.38);
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.58), 0 0 28px rgba(225, 29, 72, 0.16);
+  }
+
+  .studio-input {
+    @apply w-full rounded-xl bg-black/50 border border-white/10 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition-all duration-200;
+    min-height: 46px;
+  }
+
+  .studio-input:focus {
+    @apply border-rose-500/70 bg-black/70;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18), 0 0 22px rgba(225, 29, 72, 0.2);
+  }
+
+  .studio-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-semibold text-sm text-white px-5 py-3 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99];
+    min-height: 46px;
+    background: linear-gradient(135deg, #b91c1c 0%, #e11d48 52%, #db2777 100%);
+    box-shadow: 0 8px 24px rgba(225, 29, 72, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .studio-btn-primary:hover:not(:disabled) {
+    box-shadow: 0 10px 32px rgba(236, 72, 153, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    filter: brightness(1.07);
+  }
+
+  .studio-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium text-sm text-zinc-200 bg-white/[0.04] border border-white/10 px-4 py-2.5 transition-all duration-200 hover:bg-rose-500/12 hover:border-rose-500/35 hover:text-rose-100 disabled:opacity-50;
+    min-height: 44px;
+  }
+
+  .glass-popup-overlay {
+    background: rgba(5, 5, 9, 0.52);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .glass-popup-surface {
+    background: rgba(16, 14, 22, 0.82);
+    background-image: linear-gradient(
+      145deg,
+      rgba(28, 22, 38, 0.82) 0%,
+      rgba(10, 10, 15, 0.88) 100%
+    );
+    -webkit-backdrop-filter: blur(26px);
+    backdrop-filter: blur(26px);
+  }
+
+  @supports not ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+    .glass-popup-overlay {
+      background: rgba(5, 5, 9, 0.8);
+    }
+    .glass-popup-surface {
+      background: rgba(14, 12, 20, 0.98);
+    }
+  }
+
+  /* Cross-browser safe-area utilities */
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-x {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Glowing red global search input */
+  .global-search-shell {
+    position: relative;
+    border-radius: 14px;
+    border: 1px solid rgba(225, 29, 72, 0.45);
+    background: rgba(14, 12, 18, 0.85);
+    box-shadow: 0 0 16px rgba(225, 29, 72, 0.18), inset 0 0 10px rgba(225, 29, 72, 0.06);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .global-search-shell:focus-within {
+    border-color: rgba(244, 63, 94, 0.92);
+    box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.22), 0 0 28px rgba(225, 29, 72, 0.36);
+  }
+
+  .global-search-line {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #ef4444, #ec4899, #ef4444, transparent);
+    background-size: 200% 100%;
+    animation: redLineSweep 3.2s linear infinite;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+}
+
+.studio-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 52px 52px;
+}
+
+.logo-ambient-glow {
+  filter: drop-shadow(0 0 22px rgba(225, 29, 72, 0.42)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+
+.logo-soft-glow {
+  filter: drop-shadow(0 0 12px rgba(225, 29, 72, 0.30)) drop-shadow(0 3px 10px rgba(0, 0, 0, 0.55));
+}
+
+.text-glow {
+  text-shadow: 0 0 22px rgba(225, 29, 72, 0.45);
+}
+
+/* Musical signal ring animations around the official logo */
+@keyframes signalPulse {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.28);
+    opacity: 0.08;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+@keyframes eqBeat {
+  0%, 100% {
+    transform: scaleY(0.42);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes redLineSweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes waveDrift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes particleGlow {
+  0%, 100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(-6px) scale(1.25);
+    opacity: 0.95;
+  }
+}
+
+@keyframes beatHalo {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
+  }
+}
+
+.signal-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(236, 72, 153, 0.45);
+  box-shadow: 0 0 18px rgba(225, 29, 72, 0.28);
+  animation: signalPulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.signal-ring-delay {
+  animation-delay: 1.1s;
+  border-color: rgba(225, 29, 72, 0.38);
+}
+
+.signal-ring-green {
+  border-color: rgba(25, 255, 140, 0.52);
+  box-shadow: 0 0 20px rgba(25, 255, 140, 0.32);
+}
+
+.signal-ring-red {
+  border-color: rgba(255, 59, 48, 0.65);
+  box-shadow: 0 0 20px rgba(255, 59, 48, 0.38);
+}
+
+.signal-ring-orange {
+  border-color: rgba(255, 157, 0, 0.62);
+  box-shadow: 0 0 20px rgba(255, 157, 0, 0.34);
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqBeat 1.15s ease-in-out infinite;
+}
+
+.music-wave-track {
+  animation: waveDrift 9s linear infinite;
+}
+
+.music-particle {
+  animation: particleGlow 2.4s ease-in-out infinite;
+}
+
+.music-beat-halo {
+  animation: beatHalo 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-ring,
+  .signal-ring-delay,
+  .eq-bar,
+  .global-search-line,
+  .music-wave-track,
+  .music-particle,
+  .music-beat-halo {
+    animation: none !important;
+  }
+  .eq-bar {
+    opacity: 0.9 !important;
+    transform: scaleY(0.85) !important;
+  }
+}
+
+/* Waveform divider accent */
+.waveform-divider {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(225, 29, 72, 0.35) 20%,
+    rgba(236, 72, 153, 0.65) 50%,
+    rgba(225, 29, 72, 0.35) 80%,
+    transparent 100%
+  );
+}
+
+/* Audio-spectrum animated top accent border for main schedule panel */
+.spectrum-border-top {
+  position: relative;
+}
+.spectrum-border-top::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(25, 255, 140, 0.1) 0%,
+    #19ff8c 22%,
+    #22d3ee 42%,
+    #a855f7 62%,
+    #ec4899 82%,
+    rgba(25, 255, 140, 0.1) 100%
+  );
+  background-size: 200% 100%;
+  animation: redLineSweep 5.5s linear infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spectrum-border-top::before {
+    animation: none !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  aside,
+  header,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+}
+
+/* =====================================================================
+   THEME-AWARE MUSICAL STUDIO CARDS (Works cleanly in Dark AND Light Mode!)
+   ===================================================================== */
+.studio-card-emerald {
+  background: linear-gradient(140deg, rgba(16, 185, 129, 0.18) 0%, rgba(6, 78, 59, 0.24) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(52, 211, 153, 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(25, 255, 140, 0.14);
+}
+.studio-card-cyan {
+  background: linear-gradient(140deg, rgba(6, 182, 212, 0.16) 0%, rgba(22, 78, 99, 0.24) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(34, 211, 238, 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(34, 211, 238, 0.14);
+}
+.studio-card-purple {
+  background: linear-gradient(140deg, rgba(168, 85, 247, 0.16) 0%, rgba(59, 7, 100, 0.26) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(192, 132, 252, 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(168, 85, 247, 0.14);
+}
+.studio-card-amber {
+  background: linear-gradient(140deg, rgba(245, 158, 11, 0.17) 0%, rgba(120, 53, 15, 0.24) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(251, 191, 36, 0.44);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(251, 191, 36, 0.14);
+}
+.studio-card-orange {
+  background: linear-gradient(140deg, rgba(249, 115, 22, 0.18) 0%, rgba(124, 45, 18, 0.24) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(251, 146, 60, 0.46);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(251, 146, 60, 0.16);
+}
+.studio-card-rose {
+  background: linear-gradient(140deg, rgba(244, 63, 94, 0.18) 0%, rgba(136, 19, 55, 0.26) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(244, 63, 94, 0.46);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 24px rgba(244, 63, 94, 0.18);
+}
+.studio-card-teal {
+  background: linear-gradient(140deg, rgba(20, 184, 166, 0.17) 0%, rgba(17, 94, 89, 0.24) 55%, rgba(12, 13, 18, 0.78) 100%);
+  border-color: rgba(45, 212, 191, 0.44);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(20, 184, 166, 0.16);
+}
+
+.studio-surface-subtle {
+  background: rgba(8, 9, 13, 0.34);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-toggle-btn {
+  background: #1a1722;
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.sidebar-toggle-btn:hover {
+  color: #ffffff;
+  border-color: rgba(244, 63, 94, 0.65);
+  box-shadow: 0 0 16px rgba(225, 29, 72, 0.35);
+}
+
+.sidebar-surface {
+  background: rgba(13, 12, 17, 0.92);
+  border-color: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+/* =====================================================================
+   SIDEBAR NAVIGATION — Per-Item Musical Hover Accents (Dark & Light)
+   ===================================================================== */
+.nav-item-base {
+  position: relative;
+  border: 1px solid transparent;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    color 0.2s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-item-base:hover {
+  transform: translateX(2px);
+}
+
+/* Active left musical indicator bar */
+.nav-item-accent-bar {
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 999px;
+  opacity: 0;
+  transform: scaleY(0.4);
+  transition: opacity 0.2s ease, transform 0.22s ease;
+}
+
+.nav-item-base:hover .nav-item-accent-bar,
+.nav-item-base[data-active='true'] .nav-item-accent-bar {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* Dashboard — Rose/Magenta */
+.nav-accent-dashboard:hover,
+.nav-accent-dashboard[data-active='true'] {
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.2) 0%, rgba(236, 72, 153, 0.08) 100%);
+  border-color: rgba(244, 63, 94, 0.42);
+  box-shadow: 0 0 18px rgba(225, 29, 72, 0.22);
+  color: #fecdd3;
+}
+.nav-accent-dashboard .nav-item-accent-bar {
+  background: linear-gradient(180deg, #fb7185, #ec4899);
+  box-shadow: 0 0 10px rgba(236, 72, 153, 0.7);
+}
+.nav-accent-dashboard:hover .nav-item-icon,
+.nav-accent-dashboard[data-active='true'] .nav-item-icon {
+  color: #fb7185;
+}
+
+/* Register New Artist — Vivid Neon Green */
+.nav-accent-register-artist {
+  background: rgba(0, 59, 32, 0.55);
+  border-color: rgba(0, 255, 102, 0.42);
+  color: #00ff66;
+}
+.nav-accent-register-artist:hover,
+.nav-accent-register-artist[data-active='true'] {
+  background: linear-gradient(90deg, rgba(0, 255, 102, 0.22) 0%, rgba(0, 59, 32, 0.75) 100%);
+  border-color: rgba(0, 255, 102, 0.75);
+  box-shadow: 0 0 20px rgba(0, 255, 102, 0.28);
+  color: #b7ffcf;
+}
+.nav-accent-register-artist .nav-item-accent-bar {
+  background: #00ff66;
+  box-shadow: 0 0 10px rgba(0, 255, 102, 0.85);
+}
+.nav-accent-register-artist .nav-item-icon {
+  color: #00ff66;
+}
+
+/* Artists / Clients — Purple */
+.nav-accent-artists:hover,
+.nav-accent-artists[data-active='true'] {
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.22) 0%, rgba(126, 34, 206, 0.08) 100%);
+  border-color: rgba(192, 132, 252, 0.48);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.24);
+  color: #e9d5ff;
+}
+.nav-accent-artists .nav-item-accent-bar {
+  background: #c084fc;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.75);
+}
+.nav-accent-artists:hover .nav-item-icon,
+.nav-accent-artists[data-active='true'] .nav-item-icon {
+  color: #c084fc;
+}
+
+/* Recording Schedule — Cyan */
+.nav-accent-recording-queue:hover,
+.nav-accent-recording-queue[data-active='true'] {
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(14, 116, 144, 0.08) 100%);
+  border-color: rgba(34, 211, 238, 0.48);
+  box-shadow: 0 0 18px rgba(6, 182, 212, 0.24);
+  color: #cffafe;
+}
+.nav-accent-recording-queue .nav-item-accent-bar {
+  background: #22d3ee;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.75);
+}
+.nav-accent-recording-queue:hover .nav-item-icon,
+.nav-accent-recording-queue[data-active='true'] .nav-item-icon {
+  color: #22d3ee;
+}
+
+/* Calendar — Red / Magenta */
+.nav-accent-calendar:hover,
+.nav-accent-calendar[data-active='true'] {
+  background: linear-gradient(90deg, rgba(255, 36, 66, 0.22) 0%, rgba(219, 39, 119, 0.1) 100%);
+  border-color: rgba(255, 59, 86, 0.5);
+  box-shadow: 0 0 18px rgba(255, 36, 66, 0.26);
+  color: #ffe4e6;
+}
+.nav-accent-calendar .nav-item-accent-bar {
+  background: linear-gradient(180deg, #ff2442, #ec4899);
+  box-shadow: 0 0 10px rgba(255, 36, 66, 0.8);
+}
+.nav-accent-calendar:hover .nav-item-icon,
+.nav-accent-calendar[data-active='true'] .nav-item-icon {
+  color: #ff4d64;
+}
+
+/* Payments & Income — Orange */
+.nav-accent-payments:hover,
+.nav-accent-payments[data-active='true'] {
+  background: linear-gradient(90deg, rgba(249, 115, 22, 0.22) 0%, rgba(194, 65, 12, 0.08) 100%);
+  border-color: rgba(251, 146, 60, 0.5);
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.24);
+  color: #ffedd5;
+}
+.nav-accent-payments .nav-item-accent-bar {
+  background: #fb923c;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.75);
+}
+.nav-accent-payments:hover .nav-item-icon,
+.nav-accent-payments[data-active='true'] .nav-item-icon {
+  color: #fb923c;
+}
+
+/* Settings — Teal / Emerald */
+.nav-accent-settings:hover,
+.nav-accent-settings[data-active='true'] {
+  background: linear-gradient(90deg, rgba(20, 184, 166, 0.2) 0%, rgba(15, 118, 110, 0.08) 100%);
+  border-color: rgba(45, 212, 191, 0.45);
+  box-shadow: 0 0 18px rgba(20, 184, 166, 0.22);
+  color: #ccfbf1;
+}
+.nav-accent-settings .nav-item-accent-bar {
+  background: #2dd4bf;
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.75);
+}
+.nav-accent-settings:hover .nav-item-icon,
+.nav-accent-settings[data-active='true'] .nav-item-icon {
+  color: #2dd4bf;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-item-base,
+  .nav-item-accent-bar {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+/* =====================================================================
+   COMPACT STUDIO CALENDAR — Vivid Urgency Signals (Dark & Light)
+   Normal = Bold Neon Green (#00FF66) | Urgent = Bold Neon Red (#FF2442)
+   ===================================================================== */
+@keyframes calPulseBorder {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes urgentSignalPulse {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1.5px rgba(255, 36, 66, 0.72), 0 0 10px rgba(255, 36, 66, 0.18);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px rgba(255, 36, 66, 0.98), 0 0 18px rgba(255, 36, 66, 0.36);
+  }
+}
+
+.cal-cell-normal {
+  background: linear-gradient(155deg, rgba(0, 255, 102, 0.18) 0%, #003B20 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 255, 102, 0.65), inset 0 -10px 18px rgba(0, 255, 102, 0.14);
+}
+
+.cal-cell-urgent {
+  background: linear-gradient(155deg, rgba(255, 36, 66, 0.24) 0%, #3B000B 100%);
+  animation: urgentSignalPulse 2s ease-in-out infinite;
+}
+
+.cal-cell-mixed {
+  background: linear-gradient(135deg, rgba(255, 36, 66, 0.26) 0%, #3B000B 44%, #003B20 56%, rgba(0, 255, 102, 0.22) 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 36, 66, 0.72), inset 0 -1.5px 0 rgba(0, 255, 102, 0.85), 0 0 14px rgba(255, 36, 66, 0.2);
+}
+
+.cal-cell-cancelled {
+  background: rgba(113, 113, 122, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(161, 161, 170, 0.18);
+}
+
+.cal-eq-green {
+  background-color: #00FF66;
+  box-shadow: 0 0 8px rgba(0, 255, 102, 0.9), 0 0 16px rgba(0, 255, 102, 0.45);
+}
+
+.cal-eq-red {
+  background-color: #FF2442;
+  box-shadow: 0 0 8px rgba(255, 36, 66, 0.92), 0 0 18px rgba(255, 36, 66, 0.5);
+}
+
+.cal-badge-green {
+  background: rgba(0, 59, 32, 0.88);
+  border-color: rgba(0, 255, 102, 0.78);
+  color: #00FF66;
+  box-shadow: 0 0 10px rgba(0, 255, 102, 0.2);
+}
+
+.cal-badge-red {
+  background: rgba(59, 0, 11, 0.9);
+  border-color: rgba(255, 36, 66, 0.85);
+  color: #FF4D64;
+  box-shadow: 0 0 10px rgba(255, 36, 66, 0.25);
+}
+
+.cal-text-green {
+  color: #00FF66;
+}
+
+.cal-text-red {
+  color: #FF3B56;
+}
+
+.cal-signal-dot {
+  animation: calPulseBorder 1.8s ease-in-out infinite;
+}
+
+.cal-wave-sheen-green {
+  background: linear-gradient(90deg, transparent 0%, #00FF66 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: redLineSweep 3.4s linear infinite;
+}
+
+.cal-wave-sheen-red {
+  background: linear-gradient(90deg, transparent 0%, #FF2442 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: redLineSweep 2.2s linear infinite;
+}
+
+.cal-wave-sheen-mixed {
+  background: linear-gradient(90deg, #FF2442 0%, #FF2442 48%, #00FF66 52%, #00FF66 100%);
+  background-size: 200% 100%;
+  animation: redLineSweep 2.8s linear infinite;
+}
+
+/* Native date input calendar icon visibility on Dark Theme */
+.cal-date-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.88) sepia(0.2) saturate(2) hue-rotate(95deg);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-signal-dot,
+  .cal-cell-urgent,
+  .cal-wave-sheen-green,
+  .cal-wave-sheen-red,
+  .cal-wave-sheen-mixed {
+    animation: none !important;
+  }
+}
+/* =====================================================================
+   DASHBOARD TODAY'S SCHEDULE & ARRIVAL BANNER — Vivid Urgency Signals
+   Urgent = #FF1744 Bold Neon Red | Normal = #00FF66 Bold Neon Green
+   ===================================================================== */
+@keyframes dashUrgentPulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(255, 23, 68, 0.25), inset 0 0 0 1.5px rgba(255, 23, 68, 0.72);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(255, 23, 68, 0.48), inset 0 0 0 2px rgba(255, 23, 68, 0.98);
+  }
+}
+
+.dash-signal-normal {
+  background: linear-gradient(135deg, rgba(0, 255, 102, 0.16) 0%, #003B20 60%, rgba(4, 24, 14, 0.94) 100%);
+  border-color: rgba(0, 255, 102, 0.78);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), 0 0 26px rgba(0, 255, 102, 0.24);
+}
+
+.dash-signal-urgent {
+  background: linear-gradient(135deg, rgba(255, 23, 68, 0.24) 0%, #3B000B 58%, rgba(28, 4, 10, 0.94) 100%);
+  border-color: rgba(255, 23, 68, 0.88);
+  animation: dashUrgentPulse 1.9s ease-in-out infinite;
+}
+
+.dash-eq-green {
+  background-color: #00FF66;
+  box-shadow: 0 0 10px rgba(0, 255, 102, 0.9), 0 0 18px rgba(0, 255, 102, 0.48);
+}
+
+.dash-eq-red {
+  background-color: #FF1744;
+  box-shadow: 0 0 10px rgba(255, 23, 68, 0.95), 0 0 20px rgba(255, 23, 68, 0.55);
+}
+
+.dash-icon-green {
+  background: rgba(0, 59, 32, 0.9);
+  border-color: rgba(0, 255, 102, 0.78);
+  color: #00FF66;
+  box-shadow: 0 0 18px rgba(0, 255, 102, 0.35);
+}
+
+.dash-icon-red {
+  background: rgba(59, 0, 11, 0.92);
+  border-color: rgba(255, 23, 68, 0.86);
+  color: #FF1744;
+  box-shadow: 0 0 20px rgba(255, 23, 68, 0.4);
+}
+
+.dash-badge-green {
+  background: #003B20;
+  border: 1px solid #00FF66;
+  color: #00FF66;
+  box-shadow: 0 0 12px rgba(0, 255, 102, 0.25);
+}
+
+.dash-badge-red {
+  background: #3B000B;
+  border: 1px solid #FF1744;
+  color: #FF5272;
+  box-shadow: 0 0 12px rgba(255, 23, 68, 0.3);
+}
+
+.signal-ring-red {
+  border-color: rgba(255, 23, 68, 0.72);
+  box-shadow: 0 0 22px rgba(255, 23, 68, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-signal-urgent {
+    animation: none !important;
+  }
+}
+
+/* Instant-unmount Mobile Drawer entrance animations (never block close!) */
+@keyframes mobileDrawerInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes mobileDrawerInBottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.mobile-drawer-in-left {
+  animation: mobileDrawerInLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mobile-drawer-in-bottom {
+  animation: mobileDrawerInBottom 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-drawer-in-left,
+  .mobile-drawer-in-bottom {
+    animation: none !important;
+  }
+}
+
+/* =====================================================================
+   FINANCIAL HERO MUSIC SIGNAL CARDS — Mobile & Desktop Equal Visibility
+   Green (#052D17 / #00FF55) | Red (#35100B / #FF3B30) | Orange (#382307 / #FF9D00)
+   ===================================================================== */
+@keyframes finRedUrgentGlow {
+  0%, 100% {
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 59, 48, 0.25), inset 0 0 0 1px rgba(255, 59, 48, 0.55);
+  }
+  50% {
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 32px rgba(255, 59, 48, 0.48), inset 0 0 0 1.5px rgba(255, 59, 48, 0.92);
+  }
+}
+
+@keyframes finSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(160%);
+  }
+}
+
+.fin-hero-green {
+  background: linear-gradient(145deg, #073f21 0%, #052D17 62%, #031d0e 100%);
+  border-color: #00FF55;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 24px rgba(0, 255, 85, 0.22);
+}
+
+.fin-hero-red {
+  background: linear-gradient(145deg, #4b1710 0%, #35100B 62%, #210805 100%);
+  border-color: #FF3B30;
+  animation: finRedUrgentGlow 2.2s ease-in-out infinite;
+}
+
+.fin-hero-orange {
+  background: linear-gradient(145deg, #4d300a 0%, #382307 62%, #241504 100%);
+  border-color: #FF9D00;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 157, 0, 0.22);
+}
+
+.fin-hero-title-green { color: #00FF55; }
+.fin-hero-sub-green { color: #7DFFAD; }
+.fin-hero-title-red { color: #FF5B45; }
+.fin-hero-sub-red { color: #FFAA8F; }
+.fin-hero-title-orange { color: #FFB52E; }
+.fin-hero-val-orange { color: #FFD166; }
+
+.fin-bar-green {
+  background: linear-gradient(180deg, #7DFFAD 0%, #00FF55 55%, #009933 100%);
+  box-shadow: 0 0 10px rgba(0, 255, 85, 0.72);
+}
+.fin-bar-red {
+  background: linear-gradient(180deg, #FFAA8F 0%, #FF3B30 55%, #B81D13 100%);
+  box-shadow: 0 0 10px rgba(255, 59, 48, 0.78);
+}
+.fin-bar-orange {
+  background: linear-gradient(180deg, #FFD166 0%, #FF9D00 55%, #B86B00 100%);
+  box-shadow: 0 0 10px rgba(255, 157, 0, 0.72);
+}
+
+.fin-border-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fin-border-sweep::after {
+  content: '';
+  display: block;
+  width: 65%;
+  height: 100%;
+  animation: finSweep 2.6s linear infinite;
+}
+
+.fin-sweep-green::after {
+  background: linear-gradient(90deg, transparent 0%, #00FF55 50%, transparent 100%);
+  box-shadow: 0 0 12px #00FF55;
+}
+.fin-sweep-red::after {
+  background: linear-gradient(90deg, transparent 0%, #FF3B30 50%, transparent 100%);
+  box-shadow: 0 0 12px #FF3B30;
+  animation-duration: 1.9s;
+}
+.fin-sweep-orange::after {
+  background: linear-gradient(90deg, transparent 0%, #FF9D00 50%, transparent 100%);
+  box-shadow: 0 0 12px #FF9D00;
+  animation-duration: 2.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fin-hero-red,
+  .fin-border-sweep::after {
+    animation: none !important;
+  }
+}
+/* =====================================================================
+   BOLD NEON-GREEN "+ Register New Artist" CTA BUTTON
+   Works identically on Mobile & Desktop, Dark & Light Themes
+   ===================================================================== */
+@keyframes registerCtaPulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(0, 255, 102, 0.45), 0 0 36px rgba(0, 255, 102, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(0, 255, 102, 0.78), 0 0 54px rgba(0, 255, 102, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+
+.cta-register-neon {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #00FF66 0%, #14E865 55%, #00C853 100%);
+  color: #03150a;
+  border: 1px solid #99ffc2;
+  animation: registerCtaPulse 2.4s ease-in-out infinite;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.cta-register-neon:hover {
+  transform: translateY(-1px) scale(1.015);
+  filter: brightness(1.08);
+}
+
+.cta-register-neon:active {
+  transform: scale(0.985);
+}
+
+.cta-register-neon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  transform: translateX(-140%);
+  animation: finSweep 3s linear infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-register-neon,
+  .cta-register-neon::after {
+    animation: none !important;
+  }
+}
+
+/* =====================================================================
+   LOGIN PAGE — DIRECT INTERNAL LOGO GLOW & MUSICAL SIGNAL WAVES
+   Strictly clipped INSIDE the exact transparent PNG silhouette via CSS mask.
+   Zero external circles, rings, or decorative elements around the logo.
+   Works across Chrome, Edge, and Safari (desktop + iOS).
+   ===================================================================== */
+@keyframes loginLogoPulseGlow {
+  0%, 100% {
+    filter:
+      brightness(1.04)
+      saturate(1.18)
+      drop-shadow(0 0 12px rgba(255, 23, 68, 0.72))
+      drop-shadow(0 0 28px rgba(236, 28, 118, 0.45));
+  }
+  50% {
+    filter:
+      brightness(1.2)
+      saturate(1.36)
+      drop-shadow(0 0 20px rgba(255, 23, 68, 0.96))
+      drop-shadow(0 0 42px rgba(255, 45, 133, 0.72))
+      drop-shadow(0 0 64px rgba(225, 29, 72, 0.35));
+  }
+}
+
+@keyframes loginLogoSignalSweep {
+  0% {
+    background-position: 0% 130%;
+  }
+  100% {
+    background-position: 0% -130%;
+  }
+}
+
+@keyframes loginLogoWaveFlow {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.login-logo-self-glow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  user-select: none;
+  animation: loginLogoPulseGlow 2.8s ease-in-out infinite;
+  will-change: filter;
+}
+
+/* Internal glowing red/magenta signal sweep strictly masked to the logo pixels */
+.login-logo-signal-mask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.72;
+  background-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 23, 68, 0.08) 26%,
+    rgba(255, 64, 129, 0.68) 44%,
+    rgba(255, 224, 235, 0.78) 50%,
+    rgba(255, 23, 68, 0.64) 56%,
+    rgba(219, 39, 119, 0.08) 74%,
+    transparent 100%
+  );
+  background-size: 100% 240%;
+  animation: loginLogoSignalSweep 3.4s ease-in-out infinite;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* Internal flowing musical wave ribbons strictly masked to the logo pixels */
+.login-logo-wave-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.68;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.login-logo-wave-track {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  animation: loginLogoWaveFlow 3.2s linear infinite;
+}
+
+.login-logo-wave-track-slow {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 200%;
+  height: 100%;
+  opacity: 0.75;
+  animation: loginLogoWaveFlow 4.6s linear infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-logo-self-glow,
+  .login-logo-signal-mask,
+  .login-logo-wave-track,
+  .login-logo-wave-track-slow {
+    animation: none !important;
+  }
+}
+
+/* Explicit desktop/mobile split visibility & balanced composition for LoginPage */
+.login-split-container {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+}
+.login-showcase-desktop {
+  display: none;
+}
+.login-card-mark-desktop {
+  display: none;
+}
+.login-logo-mobile {
+  display: flex;
+}
+.login-soft-divider {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .login-split-container {
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 430px);
+    gap: 2.75rem;
+  }
+  .login-showcase-desktop {
+    display: flex !important;
+  }
+  .login-card-mark-desktop {
+    display: flex !important;
+  }
+  .login-logo-mobile {
+    display: none !important;
+  }
+  .login-soft-divider {
+    display: block;
+    width: 1px;
+    height: 360px;
+    align-self: center;
+    border-radius: 9999px;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(225, 29, 72, 0.2) 18%,
+      rgba(236, 72, 153, 0.36) 50%,
+      rgba(225, 29, 72, 0.2) 82%,
+      transparent 100%
+    );
+    box-shadow: 0 0 18px rgba(225, 29, 72, 0.16);
+    pointer-events: none;
+  }
+}
+@media (min-width: 1280px) {
+  .login-split-container {
+    gap: 3.5rem;
+  }
+}
+
+/* Keep dark-theme inputs sleek when Chrome/Edge/Safari autofills credentials */
+input.studio-input:-webkit-autofill,
+input.studio-input:-webkit-autofill:hover,
+input.studio-input:-webkit-autofill:focus,
+input.studio-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #0d0c11 inset !important;
+  -webkit-text-fill-color: #f4f4f5 !important;
+  caret-color: #f4f4f5 !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* =====================================================================
+   DARK MODE ONLY + EXPLICIT CHROME / EDGE / SAFARI SIDEBAR VISIBILITY
+   Fixes Chrome desktop ignoring Tailwind hidden + lg:flex combination.
+   ===================================================================== */
+.desktop-sidebar-rail {
+  display: none;
+}
+.desktop-sidebar-edge-trigger {
+  display: none;
+}
+.topbar-mobile-only {
+  display: flex;
+}
+.mobile-bottom-bar-auto {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .desktop-sidebar-rail {
+    display: flex !important;
+    flex-direction: column !important;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 45;
+  }
+  .desktop-sidebar-edge-trigger {
+    display: block !important;
+  }
+  .topbar-mobile-only {
+    display: none !important;
+  }
+  .mobile-bottom-bar-auto {
+    display: none !important;
+  }
+}

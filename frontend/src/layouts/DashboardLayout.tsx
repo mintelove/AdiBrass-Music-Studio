@@ -1,0 +1,111 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Sidebar } from '../components/Sidebar';
+import { TopBar } from '../components/TopBar';
+import { MobileNav } from '../components/MobileNav';
+import { AppointmentArrivalBanner } from '../components/AppointmentArrivalBanner';
+import { PushPermissionPrompt } from '../components/PushPermissionPrompt';
+import { syncExistingPushSubscription } from '../services/browserPushService';
+import { usePreferences } from '../contexts/PreferencesContext';
+import { cn } from '../utils/cn';
+
+/**
+ * Cleanly separated navigation state architecture:
+ * - navigationLayout (PreferencesContext, persisted in localStorage + MongoDB): 'auto' | 'left-sidebar' | 'bottom-nav'
+ * - mobileDrawerOpen (owned here, single source of truth): controls mobile/overlay drawer ONLY
+ * - sidebarPinned (inside Sidebar, persisted): controls whether desktop sidebar stays pinned open
+ * - sidebarHovered (inside Sidebar, transient): controls desktop auto-hide mouse expansion
+ */
+export const DashboardLayout: React.FC = () => {
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const { navigationLayout } = usePreferences();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Keep existing browser push subscriptions synced & handle notification clicks inside SPA
+  useEffect(() => {
+    void syncExistingPushSubscription();
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (data?.type === 'ADIBRASS_NOTIFICATION_CLICK' && typeof data.url === 'string') {
+        navigate(data.url);
+      } else if (data?.type === 'ADIBRASS_PUSH_SUBSCRIPTION_CHANGE') {
+        void syncExistingPushSubscription();
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onSwMessage);
+    };
+  }, [navigate]);
+
+  const closeMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen(false);
+  }, []);
+
+  const openMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen(true);
+  }, []);
+
+  // Guarantee mobile drawer ALWAYS closes on any route, query, or navigation key change
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+  }, [location.pathname, location.search, location.key]);
+
+  // Never leave mobile drawer stuck open when resizing to desktop width (unless bottom-nav mode)
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 1024 && navigationLayout !== 'bottom-nav') {
+        setMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [navigationLayout]);
+
+  // Always restore body scrolling when drawer closes or layout unmounts
+  useEffect(() => {
+    if (!mobileDrawerOpen) {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileDrawerOpen]);
+
+  const showBottomBarOnMobile = navigationLayout !== 'left-sidebar';
+
+  return (
+    <div className="min-h-dvh w-full flex bg-studio-black bg-studio-radial studio-grid-bg text-zinc-100 overflow-x-clip">
+      <Sidebar />
+
+      <div className="flex-1 flex flex-col min-w-0 transition-[margin,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
+        <TopBar onOpenMobileMenu={openMobileDrawer} />
+        <AppointmentArrivalBanner />
+        <main
+          className={cn(
+            'flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 safe-x',
+            navigationLayout === 'bottom-nav'
+              ? 'pb-24'
+              : showBottomBarOnMobile
+              ? 'pb-24 lg:pb-10'
+              : 'pb-10'
+          )}
+        >
+          <Outlet />
+        </main>
+      </div>
+
+      <MobileNav
+        open={mobileDrawerOpen}
+        onOpen={openMobileDrawer}
+        onClose={closeMobileDrawer}
+      />
+
+      <PushPermissionPrompt />
+    </div>
+  );
+};
