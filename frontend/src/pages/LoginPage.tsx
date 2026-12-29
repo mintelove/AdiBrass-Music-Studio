@@ -19,7 +19,7 @@ import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useAuth } from '../hooks/useAuth';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { authService } from '../services/authService';
-import { ApiError } from '../services/api';
+import { API_BASE_URL, ApiError } from '../services/api';
 import { STUDIO_TIMEZONE } from '../utils/timezone';
 
 type AuthMode = 'login' | 'forgot' | 'reset';
@@ -75,7 +75,7 @@ export const LoginPage: React.FC = () => {
     const timer = window.setInterval(async () => {
       attempts += 1;
       try {
-        const res = await fetch('/api/health', { cache: 'no-store' });
+        const res = await fetch(`${API_BASE_URL}/api/health`, { cache: 'no-store' });
         if (res.ok) {
           const body = await res.json();
           if (active && body?.data?.database?.connected) {

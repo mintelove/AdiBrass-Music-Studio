@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { API_BASE_URL, apiRequest } from './api';
 import type { ApiSuccess } from '../types/auth';
 import type { PaginationMeta } from '../types/artist';
 
@@ -151,7 +151,6 @@ export const systemService = {
   },
 
   downloadBackupUrl(backupId: string): string {
-    const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-    return `${base}/api/system/backups/${encodeURIComponent(backupId)}/download`;
+    return `${API_BASE_URL}/api/system/backups/${encodeURIComponent(backupId)}/download`;
   },
 };

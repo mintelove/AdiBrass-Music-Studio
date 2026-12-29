@@ -57,7 +57,7 @@ export function getAuthCookieOptions(maxAgeOverrideMs = null) {
   return {
     httpOnly: true,
     secure: env.cookieSecure,
-    sameSite: env.isProduction ? 'strict' : 'lax',
+    sameSite: env.cookieSameSite,
     path: '/',
     maxAge: maxAgeOverrideMs || parseDurationToMs(env.jwtExpiresIn),
   };
@@ -67,7 +67,7 @@ export function getClearCookieOptions() {
   return {
     httpOnly: true,
     secure: env.cookieSecure,
-    sameSite: env.isProduction ? 'strict' : 'lax',
+    sameSite: env.cookieSameSite,
     path: '/',
   };
 }

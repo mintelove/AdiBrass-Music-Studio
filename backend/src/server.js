@@ -18,8 +18,8 @@ async function startServer() {
 
   const app = createApp();
 
-  const server = app.listen(env.port, () => {
-    logger.info(`Adibrass Music Studio API listening on http://localhost:${env.port} (${env.nodeEnv})`);
+  const server = app.listen(env.port, '0.0.0.0', () => {
+    logger.info(`Adibrass Music Studio API listening on port ${env.port} (${env.nodeEnv})`);
   });
 
   // Initialize Web Push (VAPID) and FCM gracefully

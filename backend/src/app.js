@@ -22,7 +22,10 @@ export function createApp() {
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true);
-        if (env.clientUrls.includes(origin)) return callback(null, true);
+        const normalized = origin.trim().replace(/\/+$/, '');
+        if (env.clientUrls.includes('*') || env.clientUrls.includes(normalized)) {
+          return callback(null, true);
+        }
         return callback(null, false);
       },
       credentials: true,

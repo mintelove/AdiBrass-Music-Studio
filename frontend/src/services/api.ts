@@ -1,6 +1,17 @@
 import type { ApiErrorBody } from '../types/auth';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+function resolveApiBaseUrl(): string {
+  // Support both VITE_API_BASE_URL and VITE_API_URL (Render/Vite conventions).
+  // Strip any trailing slashes or trailing /api so endpoints never become /api/api/...
+  const raw = (
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    ''
+  ).trim();
+  return raw.replace(/\/+$/, '').replace(/\/api$/i, '');
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export interface ExistingArtistHint {
   id: string;
@@ -61,9 +72,17 @@ export async function apiRequest<T>(
   });
 
   const contentType = response.headers.get('content-type') || '';
-  const payload = contentType.includes('application/json')
-    ? await response.json().catch(() => null)
-    : null;
+  const isJson = contentType.includes('application/json');
+  const payload = isJson ? await response.json().catch(() => null) : null;
+
+  if (response.ok && !isJson && endpoint.startsWith('/api/')) {
+    // Guard against static-site SPA fallback returning index.html for /api/* requests
+    throw new ApiError(
+      'Studio API returned an unexpected non-JSON response. Please check API URL configuration.',
+      502,
+      'INVALID_API_RESPONSE'
+    );
+  }
 
   if (!response.ok) {
     const errBody = payload as (ApiErrorBody & {

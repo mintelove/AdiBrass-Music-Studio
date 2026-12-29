@@ -12,28 +12,55 @@ const parsePositiveInt = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-const parseOrigins = (raw) =>
-  (raw || 'http://localhost:5173')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+const parseOrigins = (...rawValues) => {
+  const seen = new Set();
+  for (const raw of rawValues) {
+    if (!raw) continue;
+    for (const part of String(raw).split(',')) {
+      const clean = part.trim().replace(/\/+$/, '');
+      if (clean) seen.add(clean);
+    }
+  }
+  return seen.size > 0 ? Array.from(seen) : ['http://localhost:5173'];
+};
+
+const isRenderHosted = (process.env.RENDER || '').trim().toLowerCase() === 'true';
+const normalizedNodeEnv = (process.env.NODE_ENV || 'development').trim().toLowerCase();
+const isProd = normalizedNodeEnv === 'production';
+const rawCookieSecure = (process.env.COOKIE_SECURE || '').trim().toLowerCase();
+const cookieSecureVal =
+  isRenderHosted ||
+  rawCookieSecure === 'true' ||
+  (rawCookieSecure !== 'false' && isProd);
+
+const rawSameSite = (process.env.COOKIE_SAMESITE || '').trim().toLowerCase();
+const cookieSameSite =
+  rawSameSite === 'none' || rawSameSite === 'lax' || rawSameSite === 'strict'
+    ? rawSameSite
+    : cookieSecureVal
+    ? 'none' // Required for separate Render frontend/backend HTTPS subdomains
+    : 'lax';
 
 export const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
-  isProduction: process.env.NODE_ENV === 'production',
+  nodeEnv: normalizedNodeEnv,
+  isProduction: isProd,
   port: parsePositiveInt(process.env.PORT, 5000),
-  timezone: process.env.TZ || 'Africa/Addis_Ababa',
-  clientUrls: parseOrigins(process.env.CLIENT_URL),
+  timezone: (process.env.TZ || 'Africa/Addis_Ababa').trim(),
+  // Support CLIENT_URL, CORS_ORIGINS, and FRONTEND_URL seamlessly
+  clientUrls: parseOrigins(
+    process.env.CLIENT_URL,
+    process.env.CORS_ORIGINS,
+    process.env.FRONTEND_URL
+  ),
 
   mongodbUri: (process.env.MONGODB_URI || '').trim(),
   mongodbDbName: (process.env.MONGODB_DB_NAME || 'adibrass_music_studio').trim(),
 
   jwtSecret: (process.env.JWT_SECRET || '').trim(),
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
-  cookieName: process.env.COOKIE_NAME || 'adibrass_token',
-  cookieSecure:
-    process.env.COOKIE_SECURE === 'true' ||
-    (process.env.COOKIE_SECURE !== 'false' && process.env.NODE_ENV === 'production'),
+  jwtExpiresIn: (process.env.JWT_EXPIRES_IN || '8h').trim(),
+  cookieName: (process.env.COOKIE_NAME || 'adibrass_token').trim(),
+  cookieSecure: cookieSecureVal,
+  cookieSameSite,
 
   maxLoginAttempts: parsePositiveInt(process.env.MAX_LOGIN_ATTEMPTS, 5),
   lockoutMinutes: parsePositiveInt(process.env.LOCKOUT_MINUTES, 15),
