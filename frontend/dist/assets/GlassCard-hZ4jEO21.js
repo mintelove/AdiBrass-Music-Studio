@@ -1,0 +1,1 @@
+import{j as o}from"./vendor-motion-Bb8gz8ye.js";import{k as d}from"./index-BSnSeq4e.js";const t=({hoverable:s=!1,glow:a=!1,className:e,children:r,...l})=>o.jsx("div",{className:d("glass-panel rounded-2xl",s&&"glass-panel-hover",a&&"shadow-emerald border-emerald-400/30",e),...l,children:r});export{t as G};

@@ -10,7 +10,6 @@ import {
   CreditCard,
   Disc3,
   Edit3,
-  FolderKanban,
   Loader2,
   MapPin,
   Music4,
@@ -310,43 +309,34 @@ export const ArtistProfilePage: React.FC = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <GlassCard className="p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Total Payment</span>
-            <Disc3 className="h-4 w-4 text-emerald-400" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-white tabular-nums">
-            {formatETB(artist.totalProjectValue)}
-          </div>
-        </GlassCard>
-        <GlassCard className="p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Initial Payment</span>
-            <Wallet className="h-4 w-4 text-cyan-400" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-cyan-300 tabular-nums">
-            {formatETB(projects[0]?.initialPayment ?? 0)}
-          </div>
-        </GlassCard>
-        <GlassCard className="p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Remaining Payment</span>
-            <CreditCard className="h-4 w-4 text-amber-400" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-amber-300 tabular-nums">
-            {formatETB(artist.outstandingBalance)}
-          </div>
-        </GlassCard>
-        <GlassCard className="p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Total Amount Paid</span>
-            <FolderKanban className="h-4 w-4 text-emerald-neon" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-emerald-neon tabular-nums">
-            {formatETB(artist.totalAmountPaid)}
-          </div>
-        </GlassCard>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <GlassCard className="p-5">
+            <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
+              <span>Total Payment</span>
+              <Disc3 className="h-4 w-4 text-emerald-400" />
+            </div>
+            <div className="mt-2 font-display text-2xl font-bold text-white tabular-nums">
+              {formatETB(artist.totalProjectValue)}
+            </div>
+          </GlassCard>
+          <GlassCard className="p-5">
+            <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
+              <span>Initial Payment</span>
+              <Wallet className="h-4 w-4 text-cyan-400" />
+            </div>
+            <div className="mt-2 font-display text-2xl font-bold text-cyan-300 tabular-nums">
+              {formatETB(projects[0]?.initialPayment ?? 0)}
+            </div>
+          </GlassCard>
+          <GlassCard className="p-5">
+            <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
+              <span>Remaining Payment</span>
+              <CreditCard className="h-4 w-4 text-amber-400" />
+            </div>
+            <div className="mt-2 font-display text-2xl font-bold text-amber-300 tabular-nums">
+              {formatETB(artist.outstandingBalance)}
+            </div>
+          </GlassCard>
         </div>
       </div>
 
