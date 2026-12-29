@@ -8,10 +8,11 @@ import {
   downloadBackup,
   deleteBackup,
   restoreBackup,
+  resetDatabase,
 } from '../controllers/systemController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { validate } from '../middleware/validateMiddleware.js';
-import { restoreBackupSchema } from '../middleware/workflowSchemas.js';
+import { restoreBackupSchema, resetDatabaseSchema } from '../middleware/workflowSchemas.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -25,5 +26,7 @@ router.post('/backups', triggerManualBackup);
 router.get('/backups/:backupId/download', downloadBackup);
 router.delete('/backups/:backupId', deleteBackup);
 router.post('/backups/:backupId/restore', validate(restoreBackupSchema), restoreBackup);
+
+router.post('/reset-database', validate(resetDatabaseSchema), resetDatabase);
 
 export default router;

@@ -9,12 +9,14 @@ import { getDatabaseStatus } from '../config/database.js';
 import { env } from '../config/env.js';
 import { getFcmStatus } from '../services/firebaseService.js';
 import { logActivity } from '../services/auditService.js';
+import { verifyPassword } from '../services/authService.js';
 import { getRuntimeSecurityPolicy } from '../services/securityPolicyService.js';
 import { Admin } from '../models/Admin.js';
 import {
   createDatabaseBackup,
   deleteBackupFileIfPresent,
   getBackupSubsystemStatus,
+  resetBusinessDatabase,
   resolveSafeBackupPath,
   restoreFromBackupRecord,
 } from '../services/backupService.js';
@@ -342,5 +344,114 @@ export const restoreBackup = asyncHandler(async (req, res) => {
       details: err.message,
     });
     throw new AppError(`Restore failed: ${err.message}`, 400, 'RESTORE_FAILED');
+  }
+});
+
+/**
+ * Permanently clears all business data collections while strictly preserving
+ * Admin accounts, essential settings, schemas, indexes, backup archives, and audit logs.
+ * Requires authenticated Admin + matching double password confirmation + explicit phrase.
+ */
+export const resetDatabase = asyncHandler(async (req, res) => {
+  const { currentPassword, confirmPassword, confirmation } = req.body;
+
+  if (!req.admin || req.admin.role !== 'admin') {
+    await logActivity({
+      req,
+      action: 'database_reset_denied',
+      module: 'system',
+      result: 'Failure',
+      details: 'Unauthorized role attempted database reset.',
+    });
+    throw new AppError('Administrator permission is required.', 403, 'FORBIDDEN');
+  }
+
+  if (confirmation !== 'RESET ENTIRE DATABASE') {
+    await logActivity({
+      req,
+      action: 'database_reset_failed',
+      module: 'system',
+      result: 'Failure',
+      details: 'Invalid confirmation phrase supplied.',
+    });
+    throw new AppError('Type RESET ENTIRE DATABASE to confirm.', 400, 'INVALID_CONFIRMATION');
+  }
+
+  if (!currentPassword || !confirmPassword || currentPassword !== confirmPassword) {
+    await logActivity({
+      req,
+      action: 'database_reset_failed',
+      module: 'system',
+      result: 'Failure',
+      details: 'Password confirmation mismatch.',
+    });
+    throw new AppError(
+      'Password confirmation does not match the current password.',
+      400,
+      'PASSWORD_MISMATCH'
+    );
+  }
+
+  const admin = await Admin.findById(req.admin._id).select('+passwordHash');
+  if (!admin || !admin.isActive) {
+    throw new AppError('Active administrator account not found.', 401, 'UNAUTHORIZED');
+  }
+
+  const passwordValid = await verifyPassword(currentPassword, admin.passwordHash);
+  if (!passwordValid) {
+    await logActivity({
+      req,
+      action: 'database_reset_failed',
+      module: 'system',
+      result: 'Failure',
+      details: 'Incorrect administrator password provided.',
+    });
+    throw new AppError('Incorrect administrator password.', 401, 'INVALID_PASSWORD');
+  }
+
+  await logActivity({
+    req,
+    action: 'database_reset_initiated',
+    module: 'system',
+    details: 'Authorized administrator initiated full business database reset.',
+  });
+
+  try {
+    const result = await resetBusinessDatabase({ performedBy: admin.username });
+    const preservedAdminCount = await Admin.countDocuments({});
+
+    await logActivity({
+      req,
+      action: 'database_reset_completed',
+      module: 'system',
+      targetId: result.preResetBackupId || null,
+      changes: {
+        totalDeleted: result.totalDeleted,
+        deletedCounts: result.deletedCounts,
+        resetCounters: result.resetCounters,
+        preservedAdminCount,
+      },
+      details: `Cleared ${result.totalDeleted} business records; snapshot: ${result.preResetBackupId || 'none'}; preserved ${preservedAdminCount} admin account(s).`,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Database reset complete. ${result.totalDeleted} business records removed. Safety snapshot: ${result.preResetBackupId}.`,
+      data: {
+        ...result,
+        preservedAdminCount,
+      },
+    });
+  } catch (err) {
+    await logActivity({
+      req,
+      action: 'database_reset_failed',
+      module: 'system',
+      result: 'Failure',
+      details: err.message,
+    });
+    const status = err.statusCode === 409 ? 409 : err.statusCode === 503 ? 503 : 500;
+    const code = status === 409 ? 'RESET_IN_PROGRESS' : 'RESET_FAILED';
+    throw new AppError(`Database reset aborted: ${err.message}`, status, code);
   }
 });

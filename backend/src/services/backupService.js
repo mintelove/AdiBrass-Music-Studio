@@ -204,6 +204,49 @@ export async function restoreFromBackupRecord(backupRecord, performedBy = 'admin
   };
 }
 
+// Application business collections cleared on full database reset.
+// System/auth/settings collections (admins, studio_settings, backup_records,
+// activity_logs, device_tokens, push_subscriptions) are strictly PRESERVED.
+export const BUSINESS_RESET_COLLECTIONS = [
+  'artists',
+  'music_genres',
+  'music_projects',
+  'appointments',
+  'payments',
+  'refunds',
+  'expense_categories',
+  'expenses',
+  'notifications',
+  'reminder_events',
+  'financial_audit_logs',
+];
+
+export const RESET_PRESERVED_COLLECTIONS = [
+  'admins',
+  'studio_settings',
+  'backup_records',
+  'activity_logs',
+  'device_tokens',
+  'push_subscriptions',
+];
+
+// Sequence counters reset cleanly on database reset while preserving 'backup'
+export const RESET_COUNTER_KEYS = [
+  'artist',
+  'project',
+  'appointment',
+  'payment',
+  'refund',
+  'expense',
+  'notification',
+];
+
+let databaseResetInFlight = false;
+
+export function isDatabaseResetInProgress() {
+  return databaseResetInFlight;
+}
+
 export function deleteBackupFileIfPresent(fileName) {
   try {
     const fullPath = resolveSafeBackupPath(fileName);
@@ -212,5 +255,76 @@ export function deleteBackupFileIfPresent(fileName) {
     }
   } catch (err) {
     logger.warn('Could not delete backup file', { reason: err.message });
+  }
+}
+
+/**
+ * Safely deletes ALL business data collections while strictly preserving:
+ * - admins (ALL admin accounts & credentials)
+ * - studio_settings
+ * - backup_records (including the pre-reset snapshot)
+ * - activity_logs
+ * - device_tokens & push_subscriptions
+ * - database schemas & indexes (uses deleteMany, never dropCollection/dropDatabase)
+ */
+export async function resetBusinessDatabase({
+  performedBy = 'admin',
+  db = mongoose.connection.db,
+  createSnapshot = () => createDatabaseBackup({ type: 'pre_reset', createdBy: performedBy }),
+} = {}) {
+  if (databaseResetInFlight) {
+    const err = new Error('A database reset is already in progress. Please wait.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (!db) {
+    const err = new Error('Database connection is currently unavailable.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  databaseResetInFlight = true;
+  try {
+    // Mandatory pre-reset safety backup snapshot before deleting any document
+    const snapshot = await createSnapshot();
+    const deletedCounts = {};
+    let totalDeleted = 0;
+
+    for (const colName of BUSINESS_RESET_COLLECTIONS) {
+      // Defense-in-depth: never touch a preserved collection
+      if (RESET_PRESERVED_COLLECTIONS.includes(colName)) continue;
+
+      const exists = await db.listCollections({ name: colName }).hasNext();
+      if (!exists) {
+        deletedCounts[colName] = 0;
+        continue;
+      }
+
+      const result = await db.collection(colName).deleteMany({});
+      const count = Number(result?.deletedCount || 0);
+      deletedCounts[colName] = count;
+      totalDeleted += count;
+    }
+
+    // Reset business sequence counters cleanly while keeping backup sequence intact
+    const countersExist = await db.listCollections({ name: 'counters' }).hasNext();
+    let resetCounters = 0;
+    if (countersExist) {
+      const counterResult = await db
+        .collection('counters')
+        .deleteMany({ _id: { $in: RESET_COUNTER_KEYS } });
+      resetCounters = Number(counterResult?.deletedCount || 0);
+    }
+
+    return {
+      preResetBackupId: snapshot?.backupId || null,
+      deletedCounts,
+      totalDeleted,
+      resetCounters,
+      preservedCollections: [...RESET_PRESERVED_COLLECTIONS],
+    };
+  } finally {
+    databaseResetInFlight = false;
   }
 }

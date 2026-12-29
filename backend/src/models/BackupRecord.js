@@ -10,7 +10,7 @@ const backupRecordSchema = new mongoose.Schema(
       uppercase: true,
     },
     fileName: { type: String, required: true, trim: true },
-    type: { type: String, enum: ['manual', 'pre_restore', 'scheduled'], default: 'manual' },
+    type: { type: String, enum: ['manual', 'pre_restore', 'pre_reset', 'scheduled'], default: 'manual' },
     status: { type: String, enum: ['Completed', 'Failed'], default: 'Completed' },
     sizeBytes: { type: Number, default: 0, min: 0 },
     checksumSha256: { type: String, default: '', trim: true },

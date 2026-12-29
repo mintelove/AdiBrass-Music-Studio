@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { BrowserNotificationsSettings } from '../components/BrowserNotificationsSettings';
+import { DatabaseResetSection } from '../components/DatabaseResetSection';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { settingsService, type StudioSettingsRecord } from '../services/settingsService';
 import { notificationService } from '../services/notificationService';
@@ -584,6 +585,9 @@ export const SettingsPage: React.FC = () => {
           ))}
         </div>
       </GlassCard>
+
+      {/* Danger Zone — Full Business Database Reset with Double Password Confirmation */}
+      <DatabaseResetSection />
     </div>
   );
 };

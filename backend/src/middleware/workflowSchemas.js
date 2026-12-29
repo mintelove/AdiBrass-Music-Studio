@@ -171,6 +171,28 @@ export const restoreBackupSchema = z.object({
     }),
 });
 
+export const resetDatabaseSchema = z
+  .object({
+    currentPassword: z
+      .string({ required_error: 'Current admin password is required.' })
+      .min(1, 'Current admin password is required.')
+      .max(200),
+    confirmPassword: z
+      .string({ required_error: 'Password confirmation is required.' })
+      .min(1, 'Password confirmation is required.')
+      .max(200),
+    confirmation: z
+      .string({ required_error: 'Confirmation phrase is required.' })
+      .trim()
+      .refine((v) => v === 'RESET ENTIRE DATABASE', {
+        message: 'Type RESET ENTIRE DATABASE to confirm.',
+      }),
+  })
+  .refine((data) => data.currentPassword === data.confirmPassword, {
+    message: 'Password confirmation does not match the current password.',
+    path: ['confirmPassword'],
+  });
+
 export const followUpNoteSchema = z.object({
   note: z.string().trim().min(2, 'Follow-up note cannot be empty.').max(500),
 });

@@ -153,4 +153,28 @@ export const systemService = {
   downloadBackupUrl(backupId: string): string {
     return `${API_BASE_URL}/api/system/backups/${encodeURIComponent(backupId)}/download`;
   },
+
+  async resetDatabase(payload: {
+    currentPassword: string;
+    confirmPassword: string;
+    confirmation: string;
+  }) {
+    const res = await apiRequest<
+      ApiSuccess<{
+        preResetBackupId: string | null;
+        deletedCounts: Record<string, number>;
+        totalDeleted: number;
+        resetCounters: number;
+        preservedCollections: string[];
+        preservedAdminCount: number;
+      }>
+    >('/api/system/reset-database', {
+      method: 'POST',
+      body: payload,
+    });
+    return {
+      message: res.message || 'Database reset complete.',
+      data: res.data,
+    };
+  },
 };
