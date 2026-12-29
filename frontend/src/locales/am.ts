@@ -38,6 +38,8 @@ export const am = {
     'nav.notifications': 'ማሳወቂያዎች',
     'nav.music-genres': 'የሙዚቃ ዘውጎች',
     'nav.settings': 'ቅንብሮች',
+    'nav.about': 'ስለ እኛ',
+    'about.developedBy': 'በ MaM App Studio የተሰራ',
     'nav.register-artist': 'አዲስ አርቲስት መዝግብ',
     'nav.recently-added': 'በቅርብ የተመዘገቡ',
     'nav.create-project': 'አዲስ ፕሮጀክት ፍጠር',

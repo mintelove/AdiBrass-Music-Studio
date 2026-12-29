@@ -10,6 +10,7 @@ import {
 } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { AuthProvider } from './contexts/AuthContext';
+import { useAuth } from './hooks/useAuth';
 import { PreferencesProvider, usePreferences } from './contexts/PreferencesContext';
 import { FeedbackProvider } from './contexts/FeedbackContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -44,6 +45,7 @@ const BackupsPage = lazy(() => import('./pages/BackupsPage').then((m) => ({ defa
 const ActivityLogsPage = lazy(() => import('./pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })));
 const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage').then((m) => ({ default: m.SystemHealthPage })));
 const SecurityDashboardPage = lazy(() => import('./pages/SecurityDashboardPage').then((m) => ({ default: m.SecurityDashboardPage })));
+const AboutUsPage = lazy(() => import('./pages/AboutUsPage').then((m) => ({ default: m.AboutUsPage })));
 
 const LIVE_IDS = new Set([
   'dashboard',
@@ -58,7 +60,25 @@ const LIVE_IDS = new Set([
   'payments',
   'expenses',
   'financial-reports',
+  'about',
 ]);
+
+/** Single reusable About Us route: integrates inside DashboardLayout when signed in,
+ *  and renders full-screen standalone when opened directly while signed out. */
+const AboutUsRoute: React.FC = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  if (isInitializing) {
+    return <LoadingScreen message="Loading MaM App Studio..." />;
+  }
+  if (isAuthenticated) {
+    return (
+      <DashboardLayout>
+        <AboutUsPage />
+      </DashboardLayout>
+    );
+  }
+  return <AboutUsPage standalone />;
+};
 const placeholderModules = NAV_ITEMS.filter((item) => !LIVE_IDS.has(item.id));
 
 function resolvePopupMeta(pathname: string, t: (k: string, fb?: string) => string) {
@@ -111,6 +131,7 @@ const AppRoutes: React.FC = () => {
       {/* Primary page routes (stays mounted underneath when a GlassPopup is open!) */}
       <Routes location={backgroundLocation || location}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/about" element={<AboutUsRoute />} />
 
         <Route
           element={

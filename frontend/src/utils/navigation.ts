@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CreditCard,
   Settings,
+  Info,
 } from 'lucide-react';
 import type { NavItemConfig } from '../types/navigation';
 
@@ -92,5 +93,16 @@ export const NAV_ITEMS: NavItemConfig[] = [
     phaseLabel: 'Live',
     showInMobileBar: false,
     highlights: ['EN / አማርኛ', 'Calendar defaults', 'System & security'],
+  },
+  {
+    id: 'about',
+    label: 'About Us',
+    shortLabel: 'About',
+    path: '/about',
+    icon: Info,
+    description: 'Learn about MaM App Studio, founder, mission, vision, and contact.',
+    phaseLabel: 'Live',
+    showInMobileBar: false,
+    highlights: ['MaM App Studio', 'Mission & Vision', 'Contact Info'],
   },
 ];

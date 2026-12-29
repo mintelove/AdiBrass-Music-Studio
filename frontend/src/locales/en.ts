@@ -43,6 +43,8 @@ export const en = {
     'nav.notifications': 'Notifications',
     'nav.music-genres': 'Music Genres',
     'nav.settings': 'Settings',
+    'nav.about': 'About Us',
+    'about.developedBy': 'Developed by MaM App Studio',
     'nav.register-artist': 'Register New Artist',
     'nav.recently-added': 'Recently Added',
     'nav.create-project': 'Create New Project',

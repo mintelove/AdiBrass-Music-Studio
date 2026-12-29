@@ -12,7 +12,8 @@ export type NavItemId =
   | 'financial-reports'
   | 'notifications'
   | 'music-genres'
-  | 'settings';
+  | 'settings'
+  | 'about';
 
 export interface NavItemConfig {
   id: NavItemId;

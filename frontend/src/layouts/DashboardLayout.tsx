@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
 import { MobileNav } from '../components/MobileNav';
@@ -16,9 +16,13 @@ import { cn } from '../utils/cn';
  * - sidebarPinned (inside Sidebar, persisted): controls whether desktop sidebar stays pinned open
  * - sidebarHovered (inside Sidebar, transient): controls desktop auto-hide mouse expansion
  */
-export const DashboardLayout: React.FC = () => {
+interface DashboardLayoutProps {
+  children?: React.ReactNode;
+}
+
+export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const { navigationLayout } = usePreferences();
+  const { navigationLayout, t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -87,7 +91,7 @@ export const DashboardLayout: React.FC = () => {
         <AppointmentArrivalBanner />
         <main
           className={cn(
-            'flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 safe-x',
+            'flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 safe-x flex flex-col',
             navigationLayout === 'bottom-nav'
               ? 'pb-24'
               : showBottomBarOnMobile
@@ -95,7 +99,22 @@ export const DashboardLayout: React.FC = () => {
               : 'pb-10'
           )}
         >
-          <Outlet />
+          <div className="flex-1">{children ?? <Outlet />}</div>
+
+          <footer className="mt-8 pt-4 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-zinc-500">
+            <span>Adi Music Studio CRM</span>
+            <Link
+              to="/about"
+              data-testid="footer-about-link"
+              className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-[#22ff66] transition-colors"
+            >
+              <span>{t('about.developedBy', 'Developed by MaM App Studio')}</span>
+              <span className="text-zinc-600">•</span>
+              <span className="font-semibold text-[#22ff66]/90 underline-offset-4 hover:underline">
+                {t('nav.about', 'About Us')}
+              </span>
+            </Link>
+          </footer>
         </main>
       </div>
 

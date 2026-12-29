@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -706,6 +706,14 @@ export const LoginPage: React.FC = () => {
               <p className="mt-5 text-center text-[11px] text-zinc-500">
                 Protected Single-Admin Area • {STUDIO_TIMEZONE}
               </p>
+              <div className="mt-2 text-center">
+                <Link
+                  to="/about"
+                  className="text-[11px] font-medium text-zinc-400 hover:text-[#22ff66] transition-colors underline-offset-4 hover:underline"
+                >
+                  About MaM App Studio
+                </Link>
+              </div>
             </motion.div>
           </section>
         </div>
