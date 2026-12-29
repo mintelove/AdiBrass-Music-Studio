@@ -419,12 +419,18 @@ export const GlobalSearchBar: React.FC = () => {
                                               <span className="break-words">{a.preferredGenre}</span>
                                             </>
                                           )}
-                                          {a.primaryProject && a.primaryProject.remainingBalance > 0 && (
+                                          {a.primaryProject && (
                                             <>
                                               <span className="text-zinc-600" aria-hidden="true">•</span>
-                                              <span className="text-amber-300 font-semibold whitespace-nowrap">
-                                                {formatETB(a.primaryProject.remainingBalance)} due
-                                              </span>
+                                              {a.primaryProject.remainingBalance > 0 ? (
+                                                <span className="text-amber-300 font-semibold whitespace-nowrap">
+                                                  {formatETB(a.primaryProject.remainingBalance)} due
+                                                </span>
+                                              ) : (
+                                                <span className="text-emerald-neon font-semibold whitespace-nowrap">
+                                                  ✓ Fully Paid
+                                                </span>
+                                              )}
                                             </>
                                           )}
                                         </div>

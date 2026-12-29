@@ -1,4 +1,5 @@
 import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { formatETB } from '../utils/money';
 import { cn } from '../utils/cn';
@@ -6,15 +7,17 @@ import { cn } from '../utils/cn';
 export type StudioPaymentMethod = 'Cash' | 'Bank Transfer' | 'Telebirr' | 'Other';
 
 interface ArtistPaymentFieldsProps {
-  /** 'register' matches original registration auto-calc display; 'edit' makes all 3 directly editable */
+  /** 'register' matches original registration auto-calc display; 'edit' makes all 3 directly editable & auto-synced */
   mode?: 'register' | 'edit';
   totalPayment: string;
   onTotalPaymentChange: (value: string) => void;
   initialPayment: string;
   onInitialPaymentChange: (value: string) => void;
-  /** Required in edit mode so Remaining Payment stays directly editable and persisted independently */
+  /** Used in edit mode for the editable Remaining Payment field */
   remainingPayment?: string;
   onRemainingPaymentChange?: (value: string) => void;
+  /** Any additional real payments recorded beyond initialPayment (prevents double-counting during sync) */
+  additionalPaid?: number;
   /** Optional payment method selector (used in registration mode when initial payment > 0) */
   paymentMethod?: StudioPaymentMethod;
   onPaymentMethodChange?: (method: StudioPaymentMethod) => void;
@@ -29,14 +32,23 @@ const PAYMENT_METHODS: readonly StudioPaymentMethod[] = [
   'Other',
 ];
 
+function computeSyncedRemaining(totalStr: string, initStr: string, additionalPaid = 0): string {
+  const total = Number(totalStr);
+  const init = Number(initStr);
+  if (!Number.isFinite(total) || total < 0) return '0';
+  const safeInit = Number.isFinite(init) && init > 0 ? init : 0;
+  const safeExtra = Number.isFinite(additionalPaid) && additionalPaid > 0 ? additionalPaid : 0;
+  const remaining = Math.max(0, Math.round((total - safeInit - safeExtra) * 100) / 100);
+  return String(remaining);
+}
+
 /**
  * Single reusable Payment Calculation & Editing box shared by:
  *  - Artist Registration (`QuickArtistModal`, mode="register")
  *  - Artist Profile Edit (`ArtistCompleteEditor`, mode="edit")
  *
- * Zero duplicate fields: preserves the exact original labels, localization keys
- * (`quick.totalPayment`, `quick.initialPayment`, `quick.remainingAmount`),
- * layout, validation rules, and styling across the entire app.
+ * Keeps Total Payment, Initial Payment, and Remaining Payment automatically
+ * synchronized in real time: Remaining = max(0, Total - Initial - AdditionalRealPaid).
  */
 export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
   mode = 'register',
@@ -46,6 +58,7 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
   onInitialPaymentChange,
   remainingPayment = '',
   onRemainingPaymentChange,
+  additionalPaid = 0,
   paymentMethod,
   onPaymentMethodChange,
   showPaymentMethod = false,
@@ -55,8 +68,32 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
 
   const totalNum = Number(totalPayment) || 0;
   const initNum = Number(initialPayment) || 0;
-  const computedRemaining = Math.round((totalNum - initNum) * 100) / 100;
+  const computedRemaining = Math.round((totalNum - initNum - Math.max(0, additionalPaid)) * 100) / 100;
   const invalidBalance = mode === 'register' && initNum > totalNum && totalNum > 0;
+  const isFullyPaid =
+    totalNum > 0 &&
+    (mode === 'edit' ? (Number(remainingPayment) || 0) === 0 : computedRemaining <= 0);
+
+  const handleTotalChange = (nextTotal: string) => {
+    onTotalPaymentChange(nextTotal);
+    if (mode === 'edit' && onRemainingPaymentChange) {
+      onRemainingPaymentChange(computeSyncedRemaining(nextTotal, initialPayment, additionalPaid));
+    }
+  };
+
+  const handleInitialChange = (nextInit: string) => {
+    onInitialPaymentChange(nextInit);
+    if (mode === 'edit' && onRemainingPaymentChange) {
+      onRemainingPaymentChange(computeSyncedRemaining(totalPayment, nextInit, additionalPaid));
+    }
+  };
+
+  const handleRemainingChange = (nextRem: string) => {
+    // Reject negative input while allowing direct manual editing
+    const parsed = Number(nextRem);
+    if (nextRem !== '' && Number.isFinite(parsed) && parsed < 0) return;
+    onRemainingPaymentChange?.(nextRem);
+  };
 
   return (
     <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4 space-y-4">
@@ -76,7 +113,7 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
             min="0.01"
             step="0.01"
             value={totalPayment}
-            onChange={(e) => onTotalPaymentChange(e.target.value)}
+            onChange={(e) => handleTotalChange(e.target.value)}
             placeholder="0.00"
             disabled={disabled}
             required
@@ -99,7 +136,7 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
             min="0"
             step="0.01"
             value={initialPayment}
-            onChange={(e) => onInitialPaymentChange(e.target.value)}
+            onChange={(e) => handleInitialChange(e.target.value)}
             placeholder="0.00"
             disabled={disabled}
             className="studio-input tabular-nums"
@@ -107,12 +144,20 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor={`artist-remaining-amount-${mode}`}
-            className="text-xs font-medium uppercase tracking-wider text-zinc-300"
-          >
-            {t('quick.remainingAmount')}
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`artist-remaining-amount-${mode}`}
+              className="text-xs font-medium uppercase tracking-wider text-zinc-300"
+            >
+              {t('quick.remainingAmount')}
+            </label>
+            {isFullyPaid && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/55 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-neon">
+                <CheckCircle2 className="h-3 w-3" />
+                Fully Paid
+              </span>
+            )}
+          </div>
           {mode === 'edit' ? (
             <input
               id={`artist-remaining-amount-${mode}`}
@@ -122,10 +167,15 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
               min="0"
               step="0.01"
               value={remainingPayment}
-              onChange={(e) => onRemainingPaymentChange?.(e.target.value)}
+              onChange={(e) => handleRemainingChange(e.target.value)}
               placeholder="0.00"
               disabled={disabled}
-              className="studio-input tabular-nums border-emerald-500/30 text-emerald-neon font-semibold"
+              className={cn(
+                'studio-input tabular-nums font-semibold',
+                isFullyPaid
+                  ? 'border-emerald-400/60 text-emerald-neon bg-emerald-500/10'
+                  : 'border-emerald-500/30 text-emerald-neon'
+              )}
             />
           ) : (
             <div
@@ -139,11 +189,19 @@ export const ArtistPaymentFields: React.FC<ArtistPaymentFieldsProps> = ({
               <span className="font-display font-bold text-base">
                 {formatETB(Math.max(0, computedRemaining))}
               </span>
-              <span className="text-[10px] text-zinc-400">{t('quick.autoCalc')}</span>
+              <span className="text-[10px] text-zinc-400">
+                {isFullyPaid ? 'Fully Paid' : t('quick.autoCalc')}
+              </span>
             </div>
           )}
         </div>
       </div>
+
+      {additionalPaid > 0 && mode === 'edit' && (
+        <p className="text-[11px] text-emerald-200/80">
+          Note: Remaining Payment automatically accounts for {formatETB(additionalPaid)} in additional recorded payments.
+        </p>
+      )}
 
       {showPaymentMethod && initNum > 0 && paymentMethod && onPaymentMethodChange && (
         <div className="flex flex-wrap items-center gap-2 pt-1">

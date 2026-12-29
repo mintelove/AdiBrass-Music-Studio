@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateProjectLedgerState,
+  calculateSynchronizedRemaining,
   resolvePaymentStatusFromAmounts,
 } from '../src/controllers/artistCompleteController.js';
 import { FinancialAuditLog } from '../src/models/FinancialAuditLog.js';
@@ -199,5 +200,42 @@ test('resolvePaymentStatusFromAmounts honors explicit remainingBalance=0 as Paid
       remainingBalance: 10000,
     }),
     'Unpaid'
+  );
+});
+
+test('calculateSynchronizedRemaining computes Remaining = Total - Initial - Additional without drift or negatives', () => {
+  // Example 1: Total 10,000, Initial changed 2,000 -> 4,000 => Remaining 6,000
+  assert.equal(
+    calculateSynchronizedRemaining({ totalProjectPrice: 10000, initialPayment: 4000 }),
+    6000
+  );
+  // Example 2: Initial 2,000, Total changed 10,000 -> 12,000 => Remaining 10,000
+  assert.equal(
+    calculateSynchronizedRemaining({ totalProjectPrice: 12000, initialPayment: 2000 }),
+    10000
+  );
+  // Example 3: Initial equals Total => Remaining 0 (Fully Paid)
+  assert.equal(
+    calculateSynchronizedRemaining({ totalProjectPrice: 10000, initialPayment: 10000 }),
+    0
+  );
+  // Accounts for real additional payments without double-counting
+  assert.equal(
+    calculateSynchronizedRemaining({
+      totalProjectPrice: 10000,
+      initialPayment: 2000,
+      additionalPaid: 3000,
+    }),
+    5000
+  );
+  // Clamps negative balances cleanly to 0
+  assert.equal(
+    calculateSynchronizedRemaining({ totalProjectPrice: 10000, initialPayment: 12000 }),
+    0
+  );
+  // Exact decimal precision
+  assert.equal(
+    calculateSynchronizedRemaining({ totalProjectPrice: 1000.5, initialPayment: 333.25 }),
+    667.25
   );
 });

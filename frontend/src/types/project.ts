@@ -97,6 +97,8 @@ export interface MusicProject {
   initialPayment: number;
   totalPaymentsReceived: number;
   remainingBalance: number;
+  paymentStatus?: 'Unpaid' | 'Partially Paid' | 'Paid' | 'Overpaid' | 'Refunded';
+  manualFinancialOverride?: boolean;
   description: string;
   notes: string;
   referenceSong: string;

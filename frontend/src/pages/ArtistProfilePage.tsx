@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   CalendarClock,
   CalendarPlus,
+  CheckCircle2,
   CreditCard,
   Disc3,
   Edit3,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { GlassCard } from '../components/GlassCard';
 import { StatusBadge } from '../components/StatusBadge';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ScheduleAppointmentPopup } from '../components/ScheduleAppointmentPopup';
 import { ArtistCompleteEditor } from '../components/ArtistCompleteEditor';
 import { artistService } from '../services/artistService';
@@ -51,6 +53,37 @@ export const ArtistProfilePage: React.FC = () => {
 
   // Inline Complete Profile Editor (reuses the single original payment fields inside section 4)
   const [editingComplete, setEditingComplete] = useState(false);
+
+  // Fully Paid confirmation state
+  const [confirmFullyPaidOpen, setConfirmFullyPaidOpen] = useState(false);
+  const [markingFullyPaid, setMarkingFullyPaid] = useState(false);
+
+  const primaryProject = projects[0] || null;
+  const isFullyPaid =
+    Boolean(primaryProject) &&
+    (Number(artist?.outstandingBalance ?? primaryProject?.remainingBalance ?? 0) === 0 &&
+      (primaryProject?.paymentStatus === 'Paid' || primaryProject?.paymentStatus === 'Overpaid' || (primaryProject?.totalProjectPrice || 0) > 0));
+
+  const handleConfirmFullyPaid = async () => {
+    if (!artist || !primaryProject || markingFullyPaid) return;
+    setMarkingFullyPaid(true);
+    setError(null);
+    try {
+      const res = await artistService.markFullyPaid(artist.artistId, {
+        projectId: primaryProject.projectId,
+        reason: 'Marked as Fully Paid from Artist Profile',
+      });
+      setConfirmFullyPaidOpen(false);
+      setFeedback(res.message);
+      window.dispatchEvent(new CustomEvent('adibrass:payments-updated'));
+      await loadAll();
+    } catch (err) {
+      setConfirmFullyPaidOpen(false);
+      setError(err instanceof ApiError ? err.message : 'Could not mark artist as Fully Paid.');
+    } finally {
+      setMarkingFullyPaid(false);
+    }
+  };
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -261,10 +294,48 @@ export const ArtistProfilePage: React.FC = () => {
       {/* Financial Summary Cards (Real MongoDB values — edit via Edit Profile → 4. Financial Information) */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-emerald-300">
-            Financial Summary
-          </h3>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-emerald-300">
+              Financial Summary
+            </h3>
+            {isFullyPaid && (
+              <span
+                data-testid="artist-fully-paid-badge"
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/60 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-neon shadow-[0_0_16px_rgba(0,255,102,0.28)]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Fully Paid</span>
+              </span>
+            )}
+          </div>
+
+          {primaryProject && !isFullyPaid && (
+            <button
+              type="button"
+              data-testid="mark-fully-paid-btn"
+              onClick={() => setConfirmFullyPaidOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/65 bg-gradient-to-r from-emerald-600/85 to-[#00cc55]/85 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-[0_0_22px_rgba(0,255,102,0.3)] hover:brightness-110 active:scale-[0.98] transition-all min-h-[40px] cursor-pointer"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>✓ Mark as Fully Paid</span>
+            </button>
+          )}
         </div>
+
+        <ConfirmDialog
+          open={confirmFullyPaidOpen}
+          title="Mark as Fully Paid?"
+          description={
+            primaryProject
+              ? `Mark ${artist.fullName} (${primaryProject.projectName}) as Fully Paid and set Remaining Payment to 0 ETB? Current Remaining Payment: ${formatETB(primaryProject.remainingBalance)}.`
+              : ''
+          }
+          warning="Financial Integrity: This updates payment status to Fully Paid without creating a fake payment transaction or adding unrecorded income to financial reports. To log actual received money, use 'Record Payment' instead."
+          confirmLabel="✓ Mark as Fully Paid"
+          loading={markingFullyPaid}
+          onConfirm={() => void handleConfirmFullyPaid()}
+          onCancel={() => !markingFullyPaid && setConfirmFullyPaidOpen(false)}
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <GlassCard className="p-5">

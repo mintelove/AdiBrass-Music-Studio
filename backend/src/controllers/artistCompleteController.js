@@ -190,6 +190,22 @@ export function resolvePaymentStatusFromAmounts({
 }
 
 /**
+ * Pure helper exported for unit tests.
+ * Synchronizes Remaining Payment = max(0, Total Payment - Initial Payment - Additional Real Payments)
+ * using integer santim arithmetic (zero floating-point drift, zero double-counting).
+ */
+export function calculateSynchronizedRemaining({
+  totalProjectPrice,
+  initialPayment,
+  additionalPaid = 0,
+}) {
+  const totalSantim = Math.max(0, toSantim(totalProjectPrice || 0));
+  const initSantim = Math.max(0, toSantim(initialPayment || 0));
+  const extraSantim = Math.max(0, toSantim(additionalPaid || 0));
+  return fromSantim(Math.max(0, totalSantim - initSantim - extraSantim));
+}
+
+/**
  * Shared financial correction routine — independently persists:
  *   - initialPayment  (project.initialPayment)
  *   - totalPayment / totalProjectPrice (project.totalProjectPrice)
@@ -441,8 +457,13 @@ export async function applyFinancialCorrections({
     changedFields.push('totalPaymentsReceived');
   }
 
-  // 4. DIRECT Remaining Payment correction (accepts remainingBalance OR remainingPayment)
-  // STRICTLY persisted as entered — NEVER overwritten by auto-calculation!
+  // Track baseline additional real payments beyond the initial deposit (avoids double-counting!)
+  const prevAdditionalPaidSantim = Math.max(
+    0,
+    toSantim(prevSnapshot.totalPaymentsReceived || 0) - toSantim(prevSnapshot.initialPayment || 0)
+  );
+
+  // 4. DIRECT Remaining Payment correction OR automatic backend synchronization
   const rawRemaining =
     financeInput.remainingBalance !== undefined
       ? financeInput.remainingBalance
@@ -461,6 +482,28 @@ export async function applyFinancialCorrections({
         reason,
         previousState: { artistId: artist.artistId, remainingBalance: prevRem },
         newState: { artistId: artist.artistId, remainingBalance: project.remainingBalance },
+        performedBy: actor,
+      });
+    }
+  } else if (changedFields.includes('totalProjectPrice') || changedFields.includes('initialPayment')) {
+    // Automatically synchronize Remaining = max(0, Total - Initial - AdditionalRealPaid)
+    const syncedRem = calculateSynchronizedRemaining({
+      totalProjectPrice: project.totalProjectPrice,
+      initialPayment: project.initialPayment,
+      additionalPaid: fromSantim(prevAdditionalPaidSantim),
+    });
+    const prevRem = Number(project.remainingBalance || 0);
+    if (toSantim(syncedRem) !== toSantim(prevRem)) {
+      project.remainingBalance = syncedRem;
+      changedFields.push('remainingBalance');
+      auditEntries.push({
+        entityType: 'project',
+        entityId: project.projectId,
+        action: 'remaining_payment_synchronized',
+        amount: syncedRem,
+        reason,
+        previousState: { artistId: artist.artistId, remainingBalance: prevRem },
+        newState: { artistId: artist.artistId, remainingBalance: syncedRem },
         performedBy: actor,
       });
     }
@@ -591,6 +634,119 @@ export const correctArtistFinancials = asyncHandler(async (req, res) => {
       projectId: result.project.projectId,
       transactionMode,
       ...result.outcome,
+    },
+  });
+});
+
+/**
+ * Dedicated endpoint: POST /api/artists/:id/mark-fully-paid
+ * Marks the selected artist's project as Fully Paid (`paymentStatus: 'Paid'`,
+ * `remainingBalance: 0`) WITHOUT creating any fake Payment transaction or
+ * falsely inflating recorded income in financial reports/dashboards.
+ */
+export const markArtistFullyPaid = asyncHandler(async (req, res) => {
+  const actor = req.admin?.username || 'admin';
+  const payload = req.body || {};
+  const reason = String(payload.reason || 'Marked as Fully Paid via Artist Profile')
+    .trim()
+    .slice(0, 500);
+
+  const { result, transactionMode } = await runWithOptionalTransaction(async (session) => {
+    const opts = session ? { session } : undefined;
+    const artist = await findArtistByIdentifier(req.params.id, session);
+    if (!artist) {
+      throw new AppError('Artist not found.', 404, 'ARTIST_NOT_FOUND');
+    }
+
+    let project = null;
+    if (payload.projectId) {
+      project = await MusicProject.findOne(
+        {
+          projectId: String(payload.projectId).trim().toUpperCase(),
+          artistObjectId: artist._id,
+          deletedAt: null,
+        },
+        null,
+        opts
+      );
+    } else {
+      project = await MusicProject.findOne(
+        { artistObjectId: artist._id, deletedAt: null },
+        null,
+        opts
+      ).sort({ createdAt: -1 });
+    }
+
+    if (!project) {
+      throw new AppError('No music project found for this artist.', 404, 'PROJECT_NOT_FOUND');
+    }
+
+    const previousState = {
+      artistId: artist.artistId,
+      remainingBalance: Number(project.remainingBalance || 0),
+      paymentStatus: project.paymentStatus,
+      totalProjectPrice: Number(project.totalProjectPrice || 0),
+      totalPaymentsReceived: Number(project.totalPaymentsReceived || 0),
+    };
+
+    project.remainingBalance = 0;
+    project.paymentStatus = 'Paid';
+    project.manualFinancialOverride = true;
+    project.financialCorrectedAt = new Date();
+    project.financialCorrectedBy = actor;
+    await project.save(opts);
+
+    await FinancialAuditLog.create(
+      [
+        {
+          entityType: 'project',
+          entityId: project.projectId,
+          action: 'marked_fully_paid',
+          amount: 0,
+          reason,
+          previousState,
+          newState: {
+            artistId: artist.artistId,
+            remainingBalance: 0,
+            paymentStatus: 'Paid',
+            totalProjectPrice: Number(project.totalProjectPrice || 0),
+            totalPaymentsReceived: Number(project.totalPaymentsReceived || 0),
+            fakePaymentCreated: false,
+          },
+          performedBy: actor,
+        },
+      ],
+      opts
+    );
+
+    return { artist, project, previousState };
+  });
+
+  await logActivity({
+    req,
+    action: 'artist_marked_fully_paid',
+    module: 'finance',
+    targetId: result.artist.artistId,
+    changes: {
+      projectId: result.project.projectId,
+      previousState: result.previousState,
+      newState: { remainingBalance: 0, paymentStatus: 'Paid' },
+      fakePaymentCreated: false,
+      transactionMode,
+    },
+    details: `Marked ${result.artist.fullName} (${result.project.projectId}) as Fully Paid without creating a payment transaction.`,
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: `${result.artist.fullName} marked as Fully Paid (Remaining Payment: 0 ETB). No fake payment transaction was created.`,
+    data: {
+      artistId: result.artist.artistId,
+      projectId: result.project.projectId,
+      remainingBalance: 0,
+      paymentStatus: 'Paid',
+      fakePaymentCreated: false,
+      transactionMode,
     },
   });
 });

@@ -588,6 +588,14 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
                 onInitialPaymentChange={setInitialPaymentVal}
                 remainingPayment={remainingBalanceVal}
                 onRemainingPaymentChange={setRemainingBalanceVal}
+                additionalPaid={Math.max(
+                  0,
+                  Math.round(
+                    ((primaryProject.totalPaymentsReceived || 0) -
+                      (primaryProject.initialPayment || 0)) *
+                      100
+                  ) / 100
+                )}
                 disabled={saving}
               />
             ) : (

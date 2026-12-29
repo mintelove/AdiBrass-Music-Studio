@@ -145,6 +145,23 @@ export const artistService = {
     return { ...res.data, message: res.message || 'Financial values updated.' };
   },
 
+  async markFullyPaid(id: string, payload: { projectId?: string; reason?: string } = {}) {
+    const res = await apiRequest<
+      ApiSuccess<{
+        artistId: string;
+        projectId: string;
+        remainingBalance: number;
+        paymentStatus: string;
+        fakePaymentCreated: boolean;
+        transactionMode: string;
+      }>
+    >(`/api/artists/${encodeURIComponent(id)}/mark-fully-paid`, {
+      method: 'POST',
+      body: payload,
+    });
+    return { ...res.data, message: res.message || 'Marked as Fully Paid.' };
+  },
+
   async remove(id: string) {
     const res = await apiRequest<ApiSuccess<{ action: string; projectCount: number }>>(
       `/api/artists/${encodeURIComponent(id)}`,
