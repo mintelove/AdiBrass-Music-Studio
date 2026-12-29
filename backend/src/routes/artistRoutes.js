@@ -10,7 +10,10 @@ import {
   getArtistProjects,
   getArtistPayments,
 } from '../controllers/artistController.js';
-import { updateArtistComplete } from '../controllers/artistCompleteController.js';
+import {
+  correctArtistFinancials,
+  updateArtistComplete,
+} from '../controllers/artistCompleteController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { validate } from '../middleware/validateMiddleware.js';
 import {
@@ -30,6 +33,7 @@ router.post('/', validate(createArtistSchema), createArtist);
 router.get('/:id/projects', getArtistProjects);
 router.get('/:id/payments', getArtistPayments);
 router.get('/:id', getArtistById);
+router.put('/:id/financials', correctArtistFinancials);
 router.put('/:id/complete', updateArtistComplete);
 router.put('/:id', validate(updateArtistSchema), updateArtist);
 router.delete('/:id', deleteArtist);

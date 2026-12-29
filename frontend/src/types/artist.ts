@@ -167,11 +167,17 @@ export interface CompleteArtistUpdatePayload {
     rescheduleReason?: string;
   };
   finance?: {
+    totalProjectPrice?: number;
+    initialPayment?: number;
+    totalAmountPaid?: number;
+    adjustPaymentId?: string;
+    reason?: string;
     editPayments?: Array<{
       paymentId: string;
       amount?: number;
       paymentDate?: string;
       paymentMethod?: 'Cash' | 'Bank Transfer' | 'Telebirr' | 'Other';
+      referenceNumber?: string;
       notes?: string;
       reason?: string;
     }>;
@@ -183,6 +189,24 @@ export interface CompleteArtistUpdatePayload {
       referenceNumber?: string;
     };
   };
+}
+
+export interface ArtistFinancialCorrectionPayload {
+  projectId: string;
+  totalProjectPrice?: number;
+  initialPayment?: number;
+  totalAmountPaid?: number;
+  adjustPaymentId?: string;
+  reason?: string;
+  editPayments?: Array<{
+    paymentId: string;
+    amount?: number;
+    paymentDate?: string;
+    paymentMethod?: 'Cash' | 'Bank Transfer' | 'Telebirr' | 'Other';
+    referenceNumber?: string;
+    notes?: string;
+    reason?: string;
+  }>;
 }
 
 export interface PaginationMeta {

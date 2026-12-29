@@ -5,6 +5,7 @@ import type {
   ArtistPayload,
   ArtistPaymentRecord,
   ArtistSearchResult,
+  ArtistFinancialCorrectionPayload,
   CompleteArtistUpdatePayload,
   PaginationMeta,
   QuickRegisterPayload,
@@ -111,6 +112,37 @@ export const artistService = {
       body: payload,
     });
     return { ...res.data, message: res.message || 'Artist profile updated.' };
+  },
+
+  async correctFinancials(id: string, payload: ArtistFinancialCorrectionPayload) {
+    const res = await apiRequest<
+      ApiSuccess<{
+        artistId: string;
+        projectId: string;
+        changedFields: string[];
+        transactionMode: string;
+        previousState: {
+          totalProjectPrice: number;
+          initialPayment: number;
+          totalPaymentsReceived: number;
+          remainingBalance: number;
+          paymentStatus: string;
+        };
+        correctedState: {
+          totalProjectPrice: number;
+          initialPayment: number;
+          totalPaymentsReceived: number;
+          totalRefunds: number;
+          remainingBalance: number;
+          overpaidAmount: number;
+          paymentStatus: string;
+        };
+      }>
+    >(`/api/artists/${encodeURIComponent(id)}/financials`, {
+      method: 'PUT',
+      body: payload,
+    });
+    return { ...res.data, message: res.message || 'Financial values updated.' };
   },
 
   async remove(id: string) {

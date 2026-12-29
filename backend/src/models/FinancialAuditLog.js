@@ -4,7 +4,7 @@ const financialAuditLogSchema = new mongoose.Schema(
   {
     entityType: {
       type: String,
-      enum: ['payment', 'refund', 'expense', 'expense_category'],
+      enum: ['artist', 'project', 'payment', 'refund', 'expense', 'expense_category'],
       required: true,
     },
     entityId: { type: String, required: true, trim: true },

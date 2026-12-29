@@ -182,7 +182,7 @@ const musicProjectSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ['Unpaid', 'Partially Paid', 'Paid', 'Refunded'],
+      enum: ['Unpaid', 'Partially Paid', 'Paid', 'Overpaid', 'Refunded'],
       default: 'Unpaid',
     },
     description: {
