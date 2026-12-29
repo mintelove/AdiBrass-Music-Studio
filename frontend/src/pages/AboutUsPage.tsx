@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
+import { MaMAppStudioLogo } from '../components/MaMAppStudioLogo';
 
 interface AboutUsPageProps {
   /** Rendered full-screen without DashboardLayout when visited directly while signed out */
@@ -28,7 +29,6 @@ interface AboutUsPageProps {
 
 const COMPANY_EMAIL = 'mamappstudio00@gmail.com';
 const COMPANY_PHONE = '0916733489';
-const LOGO_SRC = '/assets/mam-app-studio-logo.jpg';
 
 const CORE_VALUES = [
   {
@@ -166,8 +166,11 @@ export const AboutUsPage: React.FC<AboutUsPageProps> = ({ standalone = false }) 
               <ArrowLeft className="h-4 w-4 shrink-0" />
               <span className="truncate">Back to Studio</span>
             </Link>
-            <div className="text-xs sm:text-sm font-display font-semibold tracking-wide text-white truncate">
-              MaM <span className="text-[#22ff66]">App Studio</span>
+            <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-display font-semibold tracking-wide text-white truncate">
+              <MaMAppStudioLogo size="xs" glow />
+              <span>
+                MaM <span className="text-[#22ff66]">App Studio</span>
+              </span>
             </div>
           </div>
         </header>
@@ -182,21 +185,14 @@ export const AboutUsPage: React.FC<AboutUsPageProps> = ({ standalone = false }) 
       >
         {/* 1. HERO SECTION */}
         <section className="text-center flex flex-col items-center pt-2 sm:pt-4">
-          {/* Official Glowing MaM App Studio Logo */}
+          {/* Official Circular Glowing MaM App Studio Logo */}
           <motion.div
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className="mam-logo-stage relative mb-6 sm:mb-8 flex items-center justify-center"
+            className="mb-6 sm:mb-8 flex items-center justify-center"
           >
-            <div className="mam-logo-ambient" aria-hidden="true" />
-            <img
-              src={LOGO_SRC}
-              alt="MaM App Studio official logo"
-              data-testid="mam-official-logo"
-              draggable={false}
-              className="mam-logo-glow relative z-10 w-36 h-36 min-[375px]:w-44 min-[375px]:h-44 sm:w-52 sm:h-52 md:w-60 md:h-60 aspect-square object-contain select-none"
-            />
+            <MaMAppStudioLogo size="xl" glow testId="mam-official-logo" />
           </motion.div>
 
           <motion.div
@@ -420,18 +416,18 @@ export const AboutUsPage: React.FC<AboutUsPageProps> = ({ standalone = false }) 
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Phone Card */}
-              <div className="rounded-2xl border border-[#00ff55]/25 bg-black/60 p-5 flex flex-col gap-4 justify-between">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="h-11 w-11 rounded-xl bg-[#00ff55]/15 border border-[#00ff55]/35 flex items-center justify-center text-[#22ff66] shrink-0">
+              <div className="rounded-2xl border border-[#00ff55]/25 bg-black/60 p-4 sm:p-5 flex flex-col gap-4 justify-between">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#00ff55]/15 border border-[#00ff55]/35 flex items-center justify-center text-[#22ff66] shrink-0">
                     <Phone className="h-5 w-5" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 w-full">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       Phone
                     </div>
                     <a
                       href={`tel:${COMPANY_PHONE}`}
-                      className="text-lg sm:text-xl font-bold text-white hover:text-[#22ff66] transition-colors tabular-nums break-words"
+                      className="block text-base min-[360px]:text-lg sm:text-xl font-bold text-white hover:text-[#22ff66] transition-colors tabular-nums whitespace-nowrap"
                     >
                       {COMPANY_PHONE}
                     </a>
@@ -447,18 +443,19 @@ export const AboutUsPage: React.FC<AboutUsPageProps> = ({ standalone = false }) 
               </div>
 
               {/* Email Card */}
-              <div className="rounded-2xl border border-[#00ff55]/25 bg-black/60 p-5 flex flex-col gap-4 justify-between">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="h-11 w-11 rounded-xl bg-[#00ff55]/15 border border-[#00ff55]/35 flex items-center justify-center text-[#22ff66] shrink-0">
+              <div className="rounded-2xl border border-[#00ff55]/25 bg-black/60 p-4 sm:p-5 flex flex-col gap-4 justify-between">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#00ff55]/15 border border-[#00ff55]/35 flex items-center justify-center text-[#22ff66] shrink-0">
                     <Mail className="h-5 w-5" />
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 w-full flex-1">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       Email
                     </div>
                     <a
                       href={`mailto:${COMPANY_EMAIL}`}
-                      className="text-sm min-[390px]:text-base sm:text-lg font-bold text-white hover:text-[#22ff66] transition-colors break-all"
+                      className="block text-[12.5px] min-[360px]:text-sm sm:text-base font-bold text-white hover:text-[#22ff66] transition-colors whitespace-nowrap overflow-hidden text-ellipsis"
+                      title={COMPANY_EMAIL}
                     >
                       {COMPANY_EMAIL}
                     </a>

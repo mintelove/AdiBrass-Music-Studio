@@ -16,6 +16,7 @@ import {
 import { CinematicSplash } from '../components/CinematicSplash';
 import { AnimatedStudioLogo } from '../components/AnimatedStudioLogo';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { MaMAppStudioLogo } from '../components/MaMAppStudioLogo';
 import { useAuth } from '../hooks/useAuth';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { authService } from '../services/authService';
@@ -706,12 +707,13 @@ export const LoginPage: React.FC = () => {
               <p className="mt-5 text-center text-[11px] text-zinc-500">
                 Protected Single-Admin Area • {STUDIO_TIMEZONE}
               </p>
-              <div className="mt-2 text-center">
+              <div className="mt-2.5 flex justify-center">
                 <Link
                   to="/about"
-                  className="text-[11px] font-medium text-zinc-400 hover:text-[#22ff66] transition-colors underline-offset-4 hover:underline"
+                  className="inline-flex items-center gap-2 text-[11px] font-medium text-zinc-400 hover:text-[#22ff66] transition-colors underline-offset-4 hover:underline"
                 >
-                  About MaM App Studio
+                  <MaMAppStudioLogo size="xs" glow />
+                  <span>About MaM App Studio</span>
                 </Link>
               </div>
             </motion.div>

@@ -5,6 +5,7 @@ import { TopBar } from '../components/TopBar';
 import { MobileNav } from '../components/MobileNav';
 import { AppointmentArrivalBanner } from '../components/AppointmentArrivalBanner';
 import { PushPermissionPrompt } from '../components/PushPermissionPrompt';
+import { MaMAppStudioLogo } from '../components/MaMAppStudioLogo';
 import { syncExistingPushSubscription } from '../services/browserPushService';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { cn } from '../utils/cn';
@@ -106,8 +107,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             <Link
               to="/about"
               data-testid="footer-about-link"
-              className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-[#22ff66] transition-colors"
+              className="inline-flex items-center gap-2 text-zinc-400 hover:text-[#22ff66] transition-colors"
             >
+              <MaMAppStudioLogo size="xs" glow />
               <span>{t('about.developedBy', 'Developed by MaM App Studio')}</span>
               <span className="text-zinc-600">•</span>
               <span className="font-semibold text-[#22ff66]/90 underline-offset-4 hover:underline">
