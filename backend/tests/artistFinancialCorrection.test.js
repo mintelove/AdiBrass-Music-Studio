@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateProjectLedgerState } from '../src/controllers/artistCompleteController.js';
+import {
+  calculateProjectLedgerState,
+  resolvePaymentStatusFromAmounts,
+} from '../src/controllers/artistCompleteController.js';
 import { FinancialAuditLog } from '../src/models/FinancialAuditLog.js';
 import { MusicProject } from '../src/models/MusicProject.js';
 
@@ -136,4 +139,65 @@ test('calculateProjectLedgerState handles exact decimal ETB amounts with zero fl
   assert.equal(ledger.computed.totalPaymentsReceived, 1000);
   assert.equal(ledger.computed.remainingBalance, 0);
   assert.equal(ledger.computed.paymentStatus, 'Paid');
+});
+
+test('MusicProject persists independent Initial, Total, and Remaining Payment override fields cleanly', () => {
+  const doc = new MusicProject({
+    projectId: 'ADS-PRJ-8888',
+    artistObjectId: '507f1f77bcf86cd799439011',
+    artistId: 'ADS-ART-0001',
+    projectName: 'Override Test Single',
+    normalizedProjectName: 'override test single',
+    projectType: 'Single',
+    genreId: '507f1f77bcf86cd799439012',
+    genreName: 'Afrobeat',
+    estimatedDuration: { hours: 1, minutes: 30, totalMinutes: 90 },
+    totalProjectPrice: 12500,
+    initialPayment: 4200,
+    totalPaymentsReceived: 4200,
+    remainingBalance: 7700,
+    paymentStatus: resolvePaymentStatusFromAmounts({
+      totalProjectPrice: 12500,
+      totalPaymentsReceived: 4200,
+      remainingBalance: 7700,
+    }),
+    manualFinancialOverride: true,
+    financialCorrectedAt: new Date(),
+    financialCorrectedBy: 'admin',
+    description: 'Independent financial correction test',
+  });
+
+  assert.equal(doc.validateSync(), undefined);
+  assert.equal(doc.initialPayment, 4200);
+  assert.equal(doc.totalProjectPrice, 12500);
+  assert.equal(doc.remainingBalance, 7700);
+  assert.equal(doc.manualFinancialOverride, true);
+  assert.equal(doc.paymentStatus, 'Partially Paid');
+});
+
+test('resolvePaymentStatusFromAmounts honors explicit remainingBalance=0 as Paid and paid>total as Overpaid', () => {
+  assert.equal(
+    resolvePaymentStatusFromAmounts({
+      totalProjectPrice: 10000,
+      totalPaymentsReceived: 8000,
+      remainingBalance: 0,
+    }),
+    'Paid'
+  );
+  assert.equal(
+    resolvePaymentStatusFromAmounts({
+      totalProjectPrice: 5000,
+      totalPaymentsReceived: 7000,
+      remainingBalance: 0,
+    }),
+    'Overpaid'
+  );
+  assert.equal(
+    resolvePaymentStatusFromAmounts({
+      totalProjectPrice: 10000,
+      totalPaymentsReceived: 0,
+      remainingBalance: 10000,
+    }),
+    'Unpaid'
+  );
 });

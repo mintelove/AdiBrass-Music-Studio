@@ -277,7 +277,7 @@ export const ArtistProfilePage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-neon hover:bg-emerald-500/25 transition-colors min-h-[38px] cursor-pointer"
             >
               <Edit3 className="h-3.5 w-3.5" />
-              <span>Edit Financials</span>
+              <span>Edit Financial Information</span>
             </button>
           )}
         </div>
@@ -299,7 +299,7 @@ export const ArtistProfilePage: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <GlassCard className="p-5">
           <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Total Project Value</span>
+            <span>Total Payment</span>
             <Disc3 className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="mt-2 font-display text-2xl font-bold text-white tabular-nums">
@@ -308,16 +308,16 @@ export const ArtistProfilePage: React.FC = () => {
         </GlassCard>
         <GlassCard className="p-5">
           <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Total Amount Paid</span>
-            <Wallet className="h-4 w-4 text-emerald-neon" />
+            <span>Initial Payment</span>
+            <Wallet className="h-4 w-4 text-cyan-400" />
           </div>
-          <div className="mt-2 font-display text-2xl font-bold text-emerald-neon tabular-nums">
-            {formatETB(artist.totalAmountPaid)}
+          <div className="mt-2 font-display text-2xl font-bold text-cyan-300 tabular-nums">
+            {formatETB(projects[0]?.initialPayment ?? 0)}
           </div>
         </GlassCard>
         <GlassCard className="p-5">
           <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Outstanding Balance</span>
+            <span>Remaining Payment</span>
             <CreditCard className="h-4 w-4 text-amber-400" />
           </div>
           <div className="mt-2 font-display text-2xl font-bold text-amber-300 tabular-nums">
@@ -326,11 +326,11 @@ export const ArtistProfilePage: React.FC = () => {
         </GlassCard>
         <GlassCard className="p-5">
           <div className="flex items-center justify-between text-xs text-zinc-400 uppercase tracking-wider">
-            <span>Number of Projects</span>
-            <FolderKanban className="h-4 w-4 text-cyan-400" />
+            <span>Total Amount Paid</span>
+            <FolderKanban className="h-4 w-4 text-emerald-neon" />
           </div>
-          <div className="mt-2 font-display text-2xl font-bold text-white tabular-nums">
-            {artist.totalProjects}
+          <div className="mt-2 font-display text-2xl font-bold text-emerald-neon tabular-nums">
+            {formatETB(artist.totalAmountPaid)}
           </div>
         </GlassCard>
         </div>

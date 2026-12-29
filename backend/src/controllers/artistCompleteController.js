@@ -167,10 +167,44 @@ async function syncProjectFinancialTotals(project, session = null) {
 }
 
 /**
- * Shared financial correction routine — corrects mistyped values IN PLACE without
- * creating duplicate payment transactions or silently deleting ledger history.
+ * Pure helper exported for unit tests.
+ * Computes project payment status cleanly from explicit Admin-corrected financial values.
  */
-async function applyFinancialCorrections({
+export function resolvePaymentStatusFromAmounts({
+  totalProjectPrice,
+  totalPaymentsReceived,
+  totalRefunds = 0,
+  remainingBalance,
+}) {
+  const priceSantim = Math.max(0, toSantim(totalProjectPrice || 0));
+  const paidSantim = Math.max(0, toSantim(totalPaymentsReceived || 0));
+  const refundSantim = Math.max(0, toSantim(totalRefunds || 0));
+  const remSantim = Math.max(0, toSantim(remainingBalance || 0));
+  const netPaidSantim = Math.max(0, paidSantim - refundSantim);
+
+  if (refundSantim > 0 && netPaidSantim === 0) return 'Refunded';
+  if (netPaidSantim > priceSantim && priceSantim > 0) return 'Overpaid';
+  if (remSantim === 0 && (netPaidSantim > 0 || priceSantim > 0)) return 'Paid';
+  if (netPaidSantim === 0 && remSantim >= priceSantim) return 'Unpaid';
+  return 'Partially Paid';
+}
+
+/**
+ * Shared financial correction routine — independently persists:
+ *   - initialPayment  (project.initialPayment)
+ *   - totalPayment / totalProjectPrice (project.totalProjectPrice)
+ *   - remainingPayment / remainingBalance (project.remainingBalance)
+ *   - optional totalAmountPaid (project.totalPaymentsReceived)
+ *   - optional editPayments (only when Admin explicitly edits an individual transaction row)
+ *
+ * CRITICAL GUARANTEES:
+ *   - NEVER creates a new Payment transaction.
+ *   - NEVER duplicates an initial payment.
+ *   - NEVER adds extra income to the dashboard Payment ledger.
+ *   - NEVER silently overwrites the Admin's explicit Remaining Payment or Initial Payment.
+ *   - NEVER modifies unrelated artists or projects.
+ */
+export async function applyFinancialCorrections({
   artist,
   project,
   financeInput,
@@ -185,14 +219,14 @@ async function applyFinancialCorrections({
   const auditEntries = [];
 
   const prevSnapshot = {
-    totalProjectPrice: Number(project.totalProjectPrice || 0),
     initialPayment: Number(project.initialPayment || 0),
+    totalProjectPrice: Number(project.totalProjectPrice || 0),
     totalPaymentsReceived: Number(project.totalPaymentsReceived || 0),
     remainingBalance: Number(project.remainingBalance || 0),
     paymentStatus: project.paymentStatus,
   };
 
-  // Load active payments strictly belonging to THIS artist & project
+  // Load active payments strictly belonging to THIS artist & project (read-only unless explicitly edited)
   const activePayments = await Payment.find(
     {
       artistObjectId: artist._id,
@@ -203,37 +237,10 @@ async function applyFinancialCorrections({
     opts
   ).sort({ paymentDate: 1, createdAt: 1 });
 
-  const initialPayDoc =
-    activePayments.find((p) => p.isInitialDeposit) || activePayments[0] || null;
-
-  // Track in-memory edits so multiple fields compose cleanly before saving
   const payById = new Map(activePayments.map((p) => [p.paymentId, p]));
   const dirtyPaymentIds = new Set();
 
-  // 1. Direct Total Project Price correction
-  if (financeInput.totalProjectPrice !== undefined && financeInput.totalProjectPrice !== null && financeInput.totalProjectPrice !== '') {
-    const nextPriceSantim = validatePositiveMoney(
-      financeInput.totalProjectPrice,
-      'Total project payment'
-    );
-    if (nextPriceSantim !== toSantim(project.totalProjectPrice || 0)) {
-      const oldPrice = Number(project.totalProjectPrice || 0);
-      project.totalProjectPrice = fromSantim(nextPriceSantim);
-      changedFields.push('project.totalProjectPrice');
-      auditEntries.push({
-        entityType: 'project',
-        entityId: project.projectId,
-        action: 'project_price_corrected',
-        amount: project.totalProjectPrice,
-        reason,
-        previousState: { artistId: artist.artistId, totalProjectPrice: oldPrice },
-        newState: { artistId: artist.artistId, totalProjectPrice: project.totalProjectPrice },
-        performedBy: actor,
-      });
-    }
-  }
-
-  // 2. Per-transaction inline corrections (amount, date, method, referenceNumber, notes)
+  // Optional: explicit per-transaction inline corrections (ONLY when Admin edits a payment row)
   if (Array.isArray(financeInput.editPayments)) {
     for (const patch of financeInput.editPayments) {
       if (!patch || !patch.paymentId) continue;
@@ -340,7 +347,39 @@ async function applyFinancialCorrections({
     }
   }
 
-  // 3. Direct Initial Payment correction (updates the initial deposit record IN PLACE — never duplicates!)
+  // Persist explicitly edited payment rows (if any)
+  for (const pid of dirtyPaymentIds) {
+    const payDoc = payById.get(pid);
+    if (payDoc) {
+      await payDoc.save(opts);
+    }
+  }
+
+  // 1. DIRECT Total Payment correction (accepts totalProjectPrice OR totalPayment)
+  const rawTotal =
+    financeInput.totalProjectPrice !== undefined
+      ? financeInput.totalProjectPrice
+      : financeInput.totalPayment;
+  if (rawTotal !== undefined && rawTotal !== null && rawTotal !== '') {
+    const nextPriceSantim = validatePositiveMoney(rawTotal, 'Total payment');
+    const prevPrice = Number(project.totalProjectPrice || 0);
+    if (nextPriceSantim !== toSantim(prevPrice)) {
+      project.totalProjectPrice = fromSantim(nextPriceSantim);
+      changedFields.push('totalProjectPrice');
+      auditEntries.push({
+        entityType: 'project',
+        entityId: project.projectId,
+        action: 'total_payment_corrected',
+        amount: project.totalProjectPrice,
+        reason,
+        previousState: { artistId: artist.artistId, totalProjectPrice: prevPrice },
+        newState: { artistId: artist.artistId, totalProjectPrice: project.totalProjectPrice },
+        performedBy: actor,
+      });
+    }
+  }
+
+  // 2. DIRECT Initial Payment correction (persisted directly — never creates duplicate payment!)
   if (
     financeInput.initialPayment !== undefined &&
     financeInput.initialPayment !== null &&
@@ -350,180 +389,99 @@ async function applyFinancialCorrections({
       financeInput.initialPayment,
       'Initial payment'
     );
-    const prevInitSantim = toSantim(project.initialPayment || 0);
-
-    if (initialPayDoc && !dirtyPaymentIds.has(initialPayDoc.paymentId)) {
-      const currentDocSantim = Number(initialPayDoc.amountSantim ?? toSantim(initialPayDoc.amount || 0));
-      if (nextInitSantim !== currentDocSantim) {
-        if (nextInitSantim === 0) {
-          throw new AppError(
-            'Initial deposit payment record cannot be set to 0 ETB in place. Use Void Payment on Payments & Income to void a transaction safely.',
-            400,
-            'INVALID_AMOUNT'
-          );
-        }
-        const refundSantim = Number(initialPayDoc.refundedAmountSantim ?? toSantim(initialPayDoc.refundedAmount || 0));
-        if (nextInitSantim < refundSantim) {
-          throw new AppError(
-            `Initial payment cannot be lower than its refunded amount (${fromSantim(refundSantim)} ETB).`,
-            400,
-            'AMOUNT_BELOW_REFUNDED'
-          );
-        }
-        const prevAmount = Number(initialPayDoc.amount || 0);
-        initialPayDoc.amount = fromSantim(nextInitSantim);
-        initialPayDoc.amountSantim = nextInitSantim;
-        initialPayDoc.updatedBy = actor;
-        initialPayDoc.editHistory = [
-          ...(Array.isArray(initialPayDoc.editHistory) ? initialPayDoc.editHistory : []),
-          {
-            previousAmount: prevAmount,
-            newAmount: initialPayDoc.amount,
-            previousDate: initialPayDoc.paymentDate,
-            newDate: initialPayDoc.paymentDate,
-            previousMethod: initialPayDoc.paymentMethod,
-            newMethod: initialPayDoc.paymentMethod,
-            reason: `Initial payment correction: ${reason}`.slice(0, 500),
-            editedBy: actor,
-            editedAt: new Date(),
-          },
-        ];
-        dirtyPaymentIds.add(initialPayDoc.paymentId);
-        changedFields.push('project.initialPayment');
-        auditEntries.push({
-          entityType: 'payment',
-          entityId: initialPayDoc.paymentId,
-          action: 'initial_payment_corrected',
-          amount: initialPayDoc.amount,
-          reason,
-          previousState: { artistId: artist.artistId, initialPayment: prevAmount },
-          newState: { artistId: artist.artistId, initialPayment: initialPayDoc.amount },
-          performedBy: actor,
-        });
-      }
-    } else if (!initialPayDoc && nextInitSantim !== prevInitSantim) {
-      // No Payment ledger row exists yet — update project field without creating a fake transaction
+    const prevInit = Number(project.initialPayment || 0);
+    if (nextInitSantim !== toSantim(prevInit)) {
       project.initialPayment = fromSantim(nextInitSantim);
-      changedFields.push('project.initialPayment');
+      changedFields.push('initialPayment');
       auditEntries.push({
         entityType: 'project',
         entityId: project.projectId,
         action: 'initial_payment_corrected',
         amount: project.initialPayment,
         reason,
-        previousState: { artistId: artist.artistId, initialPayment: fromSantim(prevInitSantim) },
+        previousState: { artistId: artist.artistId, initialPayment: prevInit },
         newState: { artistId: artist.artistId, initialPayment: project.initialPayment },
         performedBy: actor,
       });
     }
   }
 
-  // 4. Direct Total Amount Paid correction (adjusts the selected/target existing Payment record IN PLACE
-  // so ledger sums always match dashboard totals — zero fake payments created!)
+  // 3. OPTIONAL direct Total Amount Paid correction (persisted directly without creating a new transaction)
   if (
     financeInput.totalAmountPaid !== undefined &&
     financeInput.totalAmountPaid !== null &&
     financeInput.totalAmountPaid !== ''
   ) {
-    const desiredTotalSantim = validateNonNegativeMoney(
+    const nextPaidSantim = validateNonNegativeMoney(
       financeInput.totalAmountPaid,
       'Total amount paid'
     );
-    const currentGrossSantim = activePayments.reduce(
-      (sum, p) => sum + Number(p.amountSantim ?? toSantim(p.amount || 0)),
+    const prevPaid = Number(project.totalPaymentsReceived || 0);
+    if (nextPaidSantim !== toSantim(prevPaid)) {
+      project.totalPaymentsReceived = fromSantim(nextPaidSantim);
+      changedFields.push('totalPaymentsReceived');
+      auditEntries.push({
+        entityType: 'project',
+        entityId: project.projectId,
+        action: 'total_paid_corrected',
+        amount: project.totalPaymentsReceived,
+        reason,
+        previousState: { artistId: artist.artistId, totalPaymentsReceived: prevPaid },
+        newState: { artistId: artist.artistId, totalPaymentsReceived: project.totalPaymentsReceived },
+        performedBy: actor,
+      });
+    }
+  } else if (dirtyPaymentIds.size > 0) {
+    // Only recompute totalPaymentsReceived from transactions if Admin explicitly edited a payment row
+    const recomputedSumSantim = activePayments.reduce(
+      (sum, p) => sum + Math.max(0, Number(p.amountSantim ?? toSantim(p.amount || 0))),
       0
     );
-    const deltaSantim = desiredTotalSantim - currentGrossSantim;
+    project.totalPaymentsReceived = fromSantim(recomputedSumSantim);
+    changedFields.push('totalPaymentsReceived');
+  }
 
-    if (deltaSantim !== 0) {
-      if (activePayments.length === 0) {
-        throw new AppError(
-          'No payment transactions exist yet to correct. Record an initial payment via "Record Payment" instead.',
-          400,
-          'NO_PAYMENT_TO_CORRECT'
-        );
-      }
-
-      const targetId = financeInput.adjustPaymentId
-        ? String(financeInput.adjustPaymentId).trim().toUpperCase()
-        : null;
-      const targetDoc =
-        (targetId && payById.get(targetId)) ||
-        activePayments[activePayments.length - 1];
-
-      const currentTargetSantim = Number(targetDoc.amountSantim ?? toSantim(targetDoc.amount || 0));
-      const newTargetSantim = currentTargetSantim + deltaSantim;
-      const refundSantim = Number(targetDoc.refundedAmountSantim ?? toSantim(targetDoc.refundedAmount || 0));
-
-      if (newTargetSantim <= 0) {
-        throw new AppError(
-          `Direct correction would reduce payment ${targetDoc.paymentId} to ${fromSantim(newTargetSantim)} ETB. Edit individual transactions below or void the payment instead.`,
-          400,
-          'INVALID_CORRECTION_DELTA'
-        );
-      }
-      if (newTargetSantim < refundSantim) {
-        throw new AppError(
-          `Corrected payment ${targetDoc.paymentId} cannot be below its refunded amount (${fromSantim(refundSantim)} ETB).`,
-          400,
-          'AMOUNT_BELOW_REFUNDED'
-        );
-      }
-
-      const prevAmount = Number(targetDoc.amount || 0);
-      targetDoc.amount = fromSantim(newTargetSantim);
-      targetDoc.amountSantim = newTargetSantim;
-      targetDoc.updatedBy = actor;
-      targetDoc.editHistory = [
-        ...(Array.isArray(targetDoc.editHistory) ? targetDoc.editHistory : []),
-        {
-          previousAmount: prevAmount,
-          newAmount: targetDoc.amount,
-          previousDate: targetDoc.paymentDate,
-          newDate: targetDoc.paymentDate,
-          previousMethod: targetDoc.paymentMethod,
-          newMethod: targetDoc.paymentMethod,
-          reason: `Total paid reconciliation: ${reason}`.slice(0, 500),
-          editedBy: actor,
-          editedAt: new Date(),
-        },
-      ];
-      dirtyPaymentIds.add(targetDoc.paymentId);
-      changedFields.push(`payment.reconciled:${targetDoc.paymentId}`);
+  // 4. DIRECT Remaining Payment correction (accepts remainingBalance OR remainingPayment)
+  // STRICTLY persisted as entered — NEVER overwritten by auto-calculation!
+  const rawRemaining =
+    financeInput.remainingBalance !== undefined
+      ? financeInput.remainingBalance
+      : financeInput.remainingPayment;
+  if (rawRemaining !== undefined && rawRemaining !== null && rawRemaining !== '') {
+    const nextRemSantim = validateNonNegativeMoney(rawRemaining, 'Remaining payment');
+    const prevRem = Number(project.remainingBalance || 0);
+    if (nextRemSantim !== toSantim(prevRem)) {
+      project.remainingBalance = fromSantim(nextRemSantim);
+      changedFields.push('remainingBalance');
       auditEntries.push({
-        entityType: 'payment',
-        entityId: targetDoc.paymentId,
-        action: 'total_paid_corrected',
-        amount: targetDoc.amount,
+        entityType: 'project',
+        entityId: project.projectId,
+        action: 'remaining_payment_corrected',
+        amount: project.remainingBalance,
         reason,
-        previousState: {
-          artistId: artist.artistId,
-          totalPaymentsReceived: fromSantim(currentGrossSantim),
-          paymentAmount: prevAmount,
-        },
-        newState: {
-          artistId: artist.artistId,
-          totalPaymentsReceived: fromSantim(desiredTotalSantim),
-          paymentAmount: targetDoc.amount,
-        },
+        previousState: { artistId: artist.artistId, remainingBalance: prevRem },
+        newState: { artistId: artist.artistId, remainingBalance: project.remainingBalance },
         performedBy: actor,
       });
     }
   }
 
-  // Persist modified payment records first
-  for (const pid of dirtyPaymentIds) {
-    const payDoc = payById.get(pid);
-    if (payDoc) {
-      await payDoc.save(opts);
-    }
+  // Reconcile paymentStatus badge cleanly WITHOUT overwriting any of the three saved numeric amounts!
+  project.paymentStatus = resolvePaymentStatusFromAmounts({
+    totalProjectPrice: project.totalProjectPrice,
+    totalPaymentsReceived: project.totalPaymentsReceived,
+    totalRefunds: project.totalRefunds || 0,
+    remainingBalance: project.remainingBalance,
+  });
+
+  if (changedFields.length > 0) {
+    project.manualFinancialOverride = true;
+    project.financialCorrectedAt = new Date();
+    project.financialCorrectedBy = actor;
   }
 
-  // Persist project changes & recompute all ledger snapshots atomically
   await project.save(opts);
-  const recomputed = await syncProjectFinancialTotals(project, session);
 
-  // Record audit trail for every financial correction
   if (auditEntries.length > 0) {
     await FinancialAuditLog.create(auditEntries, opts);
   }
@@ -532,13 +490,23 @@ async function applyFinancialCorrections({
     changedFields,
     previousState: prevSnapshot,
     correctedState: {
-      totalProjectPrice: recomputed.totalProjectPrice,
       initialPayment: Number(project.initialPayment || 0),
-      totalPaymentsReceived: recomputed.totalPaymentsReceived,
-      totalRefunds: recomputed.totalRefunds,
-      remainingBalance: recomputed.remainingBalance,
-      overpaidAmount: recomputed.overpaidAmount,
-      paymentStatus: recomputed.paymentStatus,
+      totalProjectPrice: Number(project.totalProjectPrice || 0),
+      totalPaymentsReceived: Number(project.totalPaymentsReceived || 0),
+      totalRefunds: Number(project.totalRefunds || 0),
+      remainingBalance: Number(project.remainingBalance || 0),
+      overpaidAmount: Math.max(
+        0,
+        fromSantim(
+          toSantim(project.totalPaymentsReceived || 0) -
+            toSantim(project.totalRefunds || 0) -
+            toSantim(project.totalProjectPrice || 0)
+        )
+      ),
+      paymentStatus: project.paymentStatus,
+      manualFinancialOverride: Boolean(project.manualFinancialOverride),
+      financialCorrectedAt: project.financialCorrectedAt,
+      financialCorrectedBy: project.financialCorrectedBy || '',
     },
   };
 }
@@ -1043,16 +1011,27 @@ export const updateArtistComplete = asyncHandler(async (req, res) => {
       totalProjectPrice:
         financeInput.totalProjectPrice !== undefined
           ? financeInput.totalProjectPrice
+          : financeInput.totalPayment !== undefined
+          ? financeInput.totalPayment
           : projectInput?.totalProjectPrice,
       initialPayment:
         financeInput.initialPayment !== undefined
           ? financeInput.initialPayment
           : projectInput?.initialPayment,
+      remainingBalance:
+        financeInput.remainingBalance !== undefined
+          ? financeInput.remainingBalance
+          : financeInput.remainingPayment !== undefined
+          ? financeInput.remainingPayment
+          : projectInput?.remainingBalance,
     };
 
     const hasFinanceCorrection =
       mergedFinanceInput.totalProjectPrice !== undefined ||
+      mergedFinanceInput.totalPayment !== undefined ||
       mergedFinanceInput.initialPayment !== undefined ||
+      mergedFinanceInput.remainingBalance !== undefined ||
+      mergedFinanceInput.remainingPayment !== undefined ||
       mergedFinanceInput.totalAmountPaid !== undefined ||
       (Array.isArray(mergedFinanceInput.editPayments) && mergedFinanceInput.editPayments.length > 0);
 

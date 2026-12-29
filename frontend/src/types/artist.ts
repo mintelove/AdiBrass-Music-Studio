@@ -168,7 +168,10 @@ export interface CompleteArtistUpdatePayload {
   };
   finance?: {
     totalProjectPrice?: number;
+    totalPayment?: number;
     initialPayment?: number;
+    remainingBalance?: number;
+    remainingPayment?: number;
     totalAmountPaid?: number;
     adjustPaymentId?: string;
     reason?: string;
@@ -193,10 +196,12 @@ export interface CompleteArtistUpdatePayload {
 
 export interface ArtistFinancialCorrectionPayload {
   projectId: string;
-  totalProjectPrice?: number;
   initialPayment?: number;
+  totalProjectPrice?: number;
+  totalPayment?: number;
+  remainingBalance?: number;
+  remainingPayment?: number;
   totalAmountPaid?: number;
-  adjustPaymentId?: string;
   reason?: string;
   editPayments?: Array<{
     paymentId: string;

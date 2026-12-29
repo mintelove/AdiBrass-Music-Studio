@@ -185,6 +185,19 @@ const musicProjectSchema = new mongoose.Schema(
       enum: ['Unpaid', 'Partially Paid', 'Paid', 'Overpaid', 'Refunded'],
       default: 'Unpaid',
     },
+    manualFinancialOverride: {
+      type: Boolean,
+      default: false,
+    },
+    financialCorrectedAt: {
+      type: Date,
+      default: null,
+    },
+    financialCorrectedBy: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     description: {
       type: String,
       required: [true, 'Project description is required'],

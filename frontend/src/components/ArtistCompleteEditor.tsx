@@ -124,6 +124,12 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
   const [totalProjectPrice, setTotalProjectPrice] = useState(
     primaryProject ? String(primaryProject.totalProjectPrice) : ''
   );
+  const [initialPaymentVal, setInitialPaymentVal] = useState(
+    primaryProject ? String(primaryProject.initialPayment ?? 0) : '0'
+  );
+  const [remainingBalanceVal, setRemainingBalanceVal] = useState(
+    primaryProject ? String(primaryProject.remainingBalance ?? 0) : '0'
+  );
 
   // 3. Schedule info state
   const [scheduleEnabled, setScheduleEnabled] = useState(Boolean(primaryApt));
@@ -247,9 +253,21 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
 
     if (primaryProject) {
       const parsedPrice = Number(totalProjectPrice);
+      const parsedInitial = Number(initialPaymentVal);
+      const parsedRemaining = Number(remainingBalanceVal);
       if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
         setOpenSections((p) => ({ ...p, project: true, finance: true }));
-        setError('Total project payment must be greater than zero.');
+        setError('Total payment must be greater than zero.');
+        return;
+      }
+      if (!Number.isFinite(parsedInitial) || parsedInitial < 0) {
+        setOpenSections((p) => ({ ...p, finance: true }));
+        setError('Initial payment cannot be negative.');
+        return;
+      }
+      if (!Number.isFinite(parsedRemaining) || parsedRemaining < 0) {
+        setOpenSections((p) => ({ ...p, finance: true }));
+        setError('Remaining payment cannot be negative.');
         return;
       }
       payload.project = {
@@ -260,6 +278,12 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
         status: projectStatus,
         notes: projectNotes.trim(),
         totalProjectPrice: parsedPrice,
+      };
+      payload.finance = {
+        ...(payload.finance || {}),
+        initialPayment: parsedInitial,
+        totalProjectPrice: parsedPrice,
+        remainingBalance: parsedRemaining,
       };
     }
 
@@ -290,7 +314,7 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
 
     const addAmt = Number(newPayAmount);
     if (dirtyPayments.length > 0 || (Number.isFinite(addAmt) && addAmt > 0)) {
-      payload.finance = {};
+      payload.finance = { ...(payload.finance || {}) };
       if (dirtyPayments.length > 0) {
         for (const dp of dirtyPayments) {
           if (!Number.isFinite(dp.amount) || dp.amount <= 0) {
@@ -587,19 +611,49 @@ export const ArtistCompleteEditor: React.FC<ArtistCompleteEditorProps> = ({
             </div>
 
             {primaryProject && (
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider text-zinc-400 mb-1">
-                  Total Project Payment (ETB)
-                </label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0.01"
-                  value={totalProjectPrice}
-                  onChange={(e) => setTotalProjectPrice(e.target.value)}
-                  className="studio-input"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] uppercase tracking-wider text-emerald-300 mb-1">
+                    Initial Payment (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    value={initialPaymentVal}
+                    onChange={(e) => setInitialPaymentVal(e.target.value)}
+                    className="studio-input font-semibold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] uppercase tracking-wider text-zinc-200 mb-1">
+                    Total Payment (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0.01"
+                    value={totalProjectPrice}
+                    onChange={(e) => setTotalProjectPrice(e.target.value)}
+                    className="studio-input font-semibold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] uppercase tracking-wider text-amber-300 mb-1">
+                    Remaining Payment (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    value={remainingBalanceVal}
+                    onChange={(e) => setRemainingBalanceVal(e.target.value)}
+                    className="studio-input font-semibold tabular-nums !border-amber-400/45 text-amber-200"
+                  />
+                </div>
               </div>
             )}
 
